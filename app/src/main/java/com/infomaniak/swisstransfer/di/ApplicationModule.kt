@@ -28,6 +28,8 @@ import com.infomaniak.core.network.LOGIN_ENDPOINT_URL
 import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.swisstransfer.BuildConfig
 import com.infomaniak.swisstransfer.ui.MainApplication
+import com.infomaniak.swisstransfer.ui.screen.newtransfer.ThumbnailsLocalStorage
+import com.infomaniak.swisstransfer.ui.screen.newtransfer.ThumbnailsLocalStorageImpl
 import com.infomaniak.swisstransfer.ui.utils.ConfigUtils
 import dagger.Module
 import dagger.Provides
@@ -97,4 +99,8 @@ object ApplicationModule {
             }
         )
     }
+
+    @Provides
+    @Singleton
+    fun providesThumbnailsLocalStorage(impl: ThumbnailsLocalStorageImpl): ThumbnailsLocalStorage = impl
 }
