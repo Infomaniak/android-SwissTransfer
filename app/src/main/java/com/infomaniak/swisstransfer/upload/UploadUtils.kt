@@ -40,14 +40,12 @@ suspend inline fun generateThumbnailIfNeeded(
     contentResolver: ContentResolver,
     onThumbnailGenerated: () -> Unit,
 ) {
-    if (!thumbnailSaved) {
-        val extension = fileUri.getMimeType(contentResolver)
-            .extractExtensionOrFallback(fallback = pickedFileName)
-        thumbnailsLocalStorage.generateThumbnailFor(
-            fileUri = fileUri,
-            fileName = fileName,
-            extension = extension,
-        )
-        onThumbnailGenerated()
-    }
+    if (thumbnailSaved) return
+    val extension = fileUri.getMimeType(contentResolver).extractExtensionOrFallback(fallback = pickedFileName)
+    thumbnailsLocalStorage.generateThumbnailFor(
+        fileUri = fileUri,
+        fileName = fileName,
+        extension = extension,
+    )
+    onThumbnailGenerated()
 }
