@@ -30,6 +30,9 @@ object MatomoSwissTransfer : Matomo {
     override val tracker: Tracker by lazy(::buildTracker)
     override val siteId: Int = 24
 
+    // Not exposed by the shared MatomoCategory enum yet
+    private const val APP_REVIEW_CATEGORY = "appReview"
+
     //region Track global events
     fun trackEvent(
         category: MatomoCategory,
@@ -51,7 +54,7 @@ object MatomoSwissTransfer : Matomo {
     }
 
     fun trackNewTransferDataEvent(name: MatomoName) {
-        trackEvent(MatomoCategory.NewTransferData, name)
+        trackEvent(MatomoCategory.NewTransferData, name, TrackerAction.DATA)
     }
 
     fun trackNewTransferEvent(name: MatomoName) {
@@ -82,12 +85,12 @@ object MatomoSwissTransfer : Matomo {
         trackEvent(MatomoCategory.SettingsLocalDownloadLimit, name)
     }
 
-    fun trackSettingsLocalPasswordEvent(name: MatomoName) {
-        trackEvent(MatomoCategory.SettingsLocalPassword, name)
+    fun trackSettingsLocalPasswordEvent(name: MatomoName, value: Float? = null) {
+        trackEvent(MatomoCategory.SettingsLocalPassword, name, value = value)
     }
 
     fun trackSettingsGlobalThemeEvent(name: MatomoName) {
-        trackEvent(MatomoCategory.SettingsLocalValidityPeriod, name)
+        trackEvent(MatomoCategory.SettingsGlobalTheme, name)
     }
 
     fun trackTransferEvent(direction: TransferDirection, name: MatomoName) {
@@ -98,11 +101,15 @@ object MatomoSwissTransfer : Matomo {
     }
 
     fun trackSentTransferEvent(name: MatomoName) {
-        trackEvent(MatomoCategory.SettingsGlobalDownloadLimit, name)
+        trackEvent(MatomoCategory.SentTransfer, name)
     }
 
     fun trackReceivedTransferEvent(name: MatomoName) {
-        trackEvent(MatomoCategory.SettingsLocalValidityPeriod, name)
+        trackEvent(MatomoCategory.ReceivedTransfer, name)
+    }
+
+    fun trackAppReviewEvent(name: String) {
+        trackEvent(APP_REVIEW_CATEGORY, name)
     }
 
     fun trackDeleteTransferHistory(name: MatomoName) {

@@ -26,13 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.infomaniak.core.ui.compose.margin.Margin
 import com.infomaniak.core.ui.compose.preview.PreviewLightAndDark
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.swisstransfer.ui.NewTransferActivity
 import com.infomaniak.swisstransfer.ui.theme.SwissTransferTheme
-import com.infomaniak.swisstransfer.ui.utils.launchActivity
 
 @Composable
 fun NewTransferFab(
     newTransferFabType: NewTransferFabType,
+    matomoCategory: MatomoCategory,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -40,7 +41,7 @@ fun NewTransferFab(
     SwissTransferFab(
         modifier = modifier,
         fabType = newTransferFabType.fabType,
-        onClick = { context.launchActivity(NewTransferActivity::class) },
+        onClick = { NewTransferActivity.start(context, matomoCategory) },
     )
 }
 
@@ -55,9 +56,9 @@ private fun NewTransferFabPreview() {
     SwissTransferTheme {
         Surface {
             Row {
-                NewTransferFab(newTransferFabType = NewTransferFabType.BOTTOM_BAR)
+                NewTransferFab(newTransferFabType = NewTransferFabType.BOTTOM_BAR, matomoCategory = MatomoCategory.ImportFileFromSent)
                 Spacer(Modifier.width(Margin.Large))
-                NewTransferFab(newTransferFabType = NewTransferFabType.EMPTY_STATE)
+                NewTransferFab(newTransferFabType = NewTransferFabType.EMPTY_STATE, matomoCategory = MatomoCategory.ImportFileFromSent)
             }
         }
     }

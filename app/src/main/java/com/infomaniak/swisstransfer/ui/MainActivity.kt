@@ -188,8 +188,14 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
                 inAppReviewManager.onReviewDialogShown()
             }
             ReviewAlertDialog(
-                onUserWantsToReview = inAppReviewManager::onUserWantsToReview,
-                onUserWantsToGiveFeedback = { inAppReviewManager.onUserWantsToGiveFeedback(feedbackUrl) },
+                onUserWantsToReview = {
+                    MatomoSwissTransfer.trackAppReviewEvent("like")
+                    inAppReviewManager.onUserWantsToReview()
+                },
+                onUserWantsToGiveFeedback = {
+                    MatomoSwissTransfer.trackAppReviewEvent("dislike")
+                    inAppReviewManager.onUserWantsToGiveFeedback(feedbackUrl)
+                },
                 onDismiss = inAppReviewManager::onUserWantsToDismiss,
             )
         }

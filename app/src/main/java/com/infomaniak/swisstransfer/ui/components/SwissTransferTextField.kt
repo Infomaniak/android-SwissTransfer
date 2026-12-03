@@ -76,6 +76,7 @@ fun SwissTransferTextField(
     isError: Boolean = false,
     supportingText: @Composable (() -> Unit)? = null,
     onValueChange: ((String) -> Unit)? = null,
+    onPasswordVisibilityToggle: (() -> Unit)? = null,
 ) {
 
     var shouldShowPassword: Boolean by rememberSaveable { mutableStateOf(false) }
@@ -103,7 +104,10 @@ fun SwissTransferTextField(
             else -> VisualTransformation.None
         },
         trailingIcon = when {
-            isPassword -> getShowPasswordButton(shouldShowPassword, onClick = { shouldShowPassword = !shouldShowPassword })
+            isPassword -> getShowPasswordButton(shouldShowPassword, onClick = {
+                onPasswordVisibilityToggle?.invoke()
+                shouldShowPassword = !shouldShowPassword
+            })
             else -> null
         },
         keyboardOptions = KeyboardOptions(
