@@ -23,5 +23,6 @@ const val TRANSFER_TYPE_KEY = "transferTypeKey"
 const val TRANSFER_TOTAL_SIZE_KEY = "transferTotalSizeKey"
 const val TRANSFER_URL_KEY = "transferUrlKey"
 const val TRANSFER_AUTHOR_EMAIL_KEY = "transferAuthorEmailKey"
+const val IMPORT_ORIGIN_KEY = "importOriginKey"
 
 enum class ExternalNavigation { UploadOngoing, UploadSuccess }
