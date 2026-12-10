@@ -43,7 +43,7 @@ import com.infomaniak.swisstransfer.ui.components.TransferFilesSelectionTopAppBa
 import com.infomaniak.swisstransfer.ui.components.transfer.FilesDetailsScreen
 import com.infomaniak.swisstransfer.ui.images.AppImages.AppIcons
 import com.infomaniak.swisstransfer.ui.images.icons.ArrowDownBar
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.screen.main.components.SwissTransferScaffold
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.BottomBar
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.BottomBarButton
@@ -54,7 +54,7 @@ import com.infomaniak.swisstransfer.ui.utils.openFile
 @Composable
 fun ExistingTransferFilesDetailsScreen(
     folderUuid: String,
-    transferIdType: TransferIdType,
+    linkId: TransferLinkId,
     navigateToFolder: (String) -> Unit,
     withFilesSize: Boolean,
     withSpaceLeft: Boolean,
@@ -102,7 +102,7 @@ fun ExistingTransferFilesDetailsScreen(
                     snackbarHostState = snackbarHostState,
                     files = fileList,
                     navigateToFolder = navigateToFolder,
-                    transferFlow = filesDetailsViewModel.transferFlow(transferIdType),
+                    transferFlow = filesDetailsViewModel.transferFlow(linkId),
                     runDownloadUi = { ui, transfer, downloadTarget ->
                         filesDetailsViewModel.handleTransferDownload(
                             ui = ui,
@@ -127,7 +127,7 @@ fun ExistingTransferFilesDetailsScreen(
                         selectedFiles = { selectedFiles },
                         onDownloadSelectionClick = {
                             filesDetailsViewModel.triggerFilesSelectionDownload(
-                                transferIdType = transferIdType,
+                                linkId = linkId,
                                 selectedFiles = selectedFiles,
                                 direction = transferDirection
                             )

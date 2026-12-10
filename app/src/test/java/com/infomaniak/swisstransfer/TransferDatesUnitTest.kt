@@ -17,7 +17,6 @@
  */
 package com.infomaniak.swisstransfer
 
-import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
 import com.infomaniak.swisstransfer.dataset.DummyTransfer
 import com.infomaniak.swisstransfer.ui.utils.ExpiryStatus
 import com.infomaniak.swisstransfer.ui.utils.daysBeforeExpiry
@@ -29,26 +28,26 @@ class TransferDatesUnitTest {
 
     @Test
     fun check_expiryStatus_are_correct() {
-        assert(TransferUi(DummyTransfer.expired).expiryStatus() == ExpiryStatus.EXPIRED)
-        assert(TransferUi(DummyTransfer.expiresToday).expiryStatus() == ExpiryStatus.EXPIRES_TODAY)
-        assert(TransferUi(DummyTransfer.expiresTomorrow).expiryStatus() == ExpiryStatus.EXPIRES_TOMORROW)
-        assert(TransferUi(DummyTransfer.notExpired).expiryStatus() == ExpiryStatus.NOT_EXPIRED)
+        assert(DummyTransfer.expired.expiryStatus() == ExpiryStatus.EXPIRED)
+        assert(DummyTransfer.expiresToday.expiryStatus() == ExpiryStatus.EXPIRES_TODAY)
+        assert(DummyTransfer.expiresTomorrow.expiryStatus() == ExpiryStatus.EXPIRES_TOMORROW)
+        assert(DummyTransfer.notExpired.expiryStatus() == ExpiryStatus.NOT_EXPIRED)
     }
 
     @Test
     fun check_daysBeforeExpiry_are_correct() {
-        assert(TransferUi(DummyTransfer.expired).daysBeforeExpiry == -5)
-        assert(TransferUi(DummyTransfer.expiresToday).daysBeforeExpiry == 0)
-        assert(TransferUi(DummyTransfer.expiresTomorrow).daysBeforeExpiry == 1)
-        assert(TransferUi(DummyTransfer.notExpired).daysBeforeExpiry == 5)
+        assert(DummyTransfer.expired.daysBeforeExpiry == -5)
+        assert(DummyTransfer.expiresToday.daysBeforeExpiry == 0)
+        assert(DummyTransfer.expiresTomorrow.daysBeforeExpiry == 1)
+        assert(DummyTransfer.notExpired.daysBeforeExpiry == 5)
     }
 
     @Test
     fun check_isExpired_are_correct() {
-        assert(TransferUi(DummyTransfer.expired).isExpired)
-        assert(TransferUi(DummyTransfer.expiresToday).isExpired.not())
-        assert(TransferUi(DummyTransfer.expiresTomorrow).isExpired.not())
-        assert(TransferUi(DummyTransfer.notExpired).isExpired.not())
-        assert(TransferUi(DummyTransfer.downloaded).isExpired)
+        assert(DummyTransfer.expired.isExpired)
+        assert(DummyTransfer.expiresToday.isExpired.not())
+        assert(DummyTransfer.expiresTomorrow.isExpired.not())
+        assert(DummyTransfer.notExpired.isExpired.not())
+        assert(DummyTransfer.downloaded.isExpired)
     }
 }

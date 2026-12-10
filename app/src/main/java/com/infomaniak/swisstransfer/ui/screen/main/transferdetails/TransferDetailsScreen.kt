@@ -94,7 +94,7 @@ import com.infomaniak.swisstransfer.ui.images.icons.ArrowDownBar
 import com.infomaniak.swisstransfer.ui.images.icons.LockedTextField
 import com.infomaniak.swisstransfer.ui.images.icons.QrCode
 import com.infomaniak.swisstransfer.ui.images.icons.Share
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.previewparameter.TransferUiListPreviewParameter
 import com.infomaniak.swisstransfer.ui.screen.main.components.SwissTransferScaffold
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.TransferDetailsViewModel.DeletableFromHistory
@@ -117,7 +117,7 @@ import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 fun TransferDetailsScreen(
-    transferIdType: TransferIdType,
+    linkId: TransferLinkId,
     direction: TransferDirection,
     navigateBack: (() -> Unit)?,
     navigateToFolder: (folderUuid: String) -> Unit,
@@ -128,8 +128,8 @@ fun TransferDetailsScreen(
     val isDeeplinkPasswordNeeded by transferDetailsViewModel.isDeeplinkNeedingPassword.collectAsStateWithLifecycle()
     val isWrongDeeplinkPassword by transferDetailsViewModel.isWrongDeeplinkPassword.collectAsStateWithLifecycle()
 
-    LaunchedEffect(transferIdType) {
-        transferDetailsViewModel.loadTransfer(transferIdType)
+    LaunchedEffect(linkId) {
+        transferDetailsViewModel.loadTransfer(linkId)
     }
 
     val context = LocalContext.current
@@ -175,7 +175,7 @@ fun TransferDetailsScreen(
                     null
                 },
                 onDeleteTransferClicked = { transferError ->
-                    transferDetailsViewModel.deleteTransfer(transferIdType)
+                    transferDetailsViewModel.deleteTransfer(linkId)
                     matomoTrackDeleteTransfer(transferError)
                     onDeleteTransfer()
                 }
@@ -190,7 +190,7 @@ fun TransferDetailsScreen(
                 transferDetailsViewModel.resetIsDeeplinkNeedingPassword()
                 navigateBack?.invoke()
             },
-            onConfirmation = { transferDetailsViewModel.loadTransfer(transferIdType) },
+            onConfirmation = { transferDetailsViewModel.loadTransfer(linkId) },
             isError = { isWrongDeeplinkPassword },
         )
     }

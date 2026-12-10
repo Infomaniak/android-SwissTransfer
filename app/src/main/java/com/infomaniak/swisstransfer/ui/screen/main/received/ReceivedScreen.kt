@@ -39,7 +39,7 @@ import com.infomaniak.swisstransfer.ui.components.transfer.TransferItemList
 import com.infomaniak.swisstransfer.ui.components.transfer.TransferListHeader
 import com.infomaniak.swisstransfer.ui.images.AppImages.AppIllus
 import com.infomaniak.swisstransfer.ui.images.illus.mascotSearching.MascotSearching
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.previewparameter.GroupedTransfersPreviewParameterProvider
 import com.infomaniak.swisstransfer.ui.screen.main.components.SwissTransferScaffold
 import com.infomaniak.swisstransfer.ui.screen.main.received.components.ReceivedEmptyFab
@@ -53,8 +53,8 @@ import com.infomaniak.swisstransfer.ui.utils.isWindowSmall
 
 @Composable
 fun ReceivedScreen(
-    navigateToDetails: (transferIdType: TransferIdType) -> Unit,
-    getSelectedTransferIdType: () -> TransferIdType?,
+    navigateToDetails: (linkId: TransferLinkId) -> Unit,
+    getSelectedLinkId: () -> TransferLinkId?,
     hasTransfer: (Boolean) -> Unit,
     transfersViewModel: TransfersViewModel = hiltViewModel<TransfersViewModel>(),
     onDeleteTransfer: () -> Unit,
@@ -71,7 +71,7 @@ fun ReceivedScreen(
         uiState = { uiState },
         isFirstTransfer = { hasNoTransfers },
         navigateToDetails = navigateToDetails,
-        getSelectedTransferIdType = getSelectedTransferIdType,
+        getSelectedLinkId = getSelectedLinkId,
         onDeleteTransfer = { transferUuid ->
             transfersViewModel.deleteTransfer(transferUuid)
             onDeleteTransfer()
@@ -83,8 +83,8 @@ fun ReceivedScreen(
 private fun ReceivedScreen(
     uiState: () -> TransferUiState,
     isFirstTransfer: () -> Boolean,
-    navigateToDetails: (transferIdType: TransferIdType) -> Unit,
-    getSelectedTransferIdType: () -> TransferIdType?,
+    navigateToDetails: (linkId: TransferLinkId) -> Unit,
+    getSelectedLinkId: () -> TransferLinkId?,
     onDeleteTransfer: (String) -> Unit,
 ) {
     val windowAdaptiveInfo = LocalWindowAdaptiveInfo.current
@@ -105,7 +105,7 @@ private fun ReceivedScreen(
             TransferItemList(
                 modifier = Modifier.fillMaxHeight(),
                 navigateToDetails = navigateToDetails,
-                getSelectedTransferIdType = getSelectedTransferIdType,
+                getSelectedLinkId = getSelectedLinkId,
                 getTransfers = { transferUiStateSuccess.data },
                 onDeleteTransfer = onDeleteTransfer,
                 header = TransferListHeader(title = stringResource(R.string.receivedFilesTitle)),
@@ -136,7 +136,7 @@ private fun Preview(@PreviewParameter(GroupedTransfersPreviewParameterProvider::
                 uiState = { TransferUiState.Success(transfers) },
                 isFirstTransfer = { true },
                 navigateToDetails = {},
-                getSelectedTransferIdType = { null },
+                getSelectedLinkId = { null },
                 onDeleteTransfer = {},
             )
         }

@@ -41,7 +41,7 @@ import com.infomaniak.swisstransfer.ui.components.OrganizationSwitcherViewModel
 import com.infomaniak.swisstransfer.ui.components.SwissTransferTopAppBar
 import com.infomaniak.swisstransfer.ui.components.transfer.TransferItemList
 import com.infomaniak.swisstransfer.ui.components.transfer.TransferListHeader
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.previewparameter.GroupedTransfersPreviewParameterProvider
 import com.infomaniak.swisstransfer.ui.screen.main.components.SwissTransferScaffold
 import com.infomaniak.swisstransfer.ui.screen.main.transfers.GroupedTransfers
@@ -54,8 +54,8 @@ import com.infomaniak.swisstransfer.ui.utils.isWindowSmall
 
 @Composable
 fun SentScreen(
-    navigateToDetails: (transferIdType: TransferIdType) -> Unit,
-    getSelectedTransferIdType: () -> TransferIdType?,
+    navigateToDetails: (linkId: TransferLinkId) -> Unit,
+    getSelectedLinkId: () -> TransferLinkId?,
     hasTransfer: (Boolean) -> Unit,
     onDeleteTransfer: () -> Unit,
     transfersViewModel: TransfersViewModel = hiltViewModel<TransfersViewModel>(),
@@ -77,7 +77,7 @@ fun SentScreen(
     SentScreen(
         uiState = { uiState },
         navigateToDetails = navigateToDetails,
-        getSelectedTransferIdType = getSelectedTransferIdType,
+        getSelectedLinkId = getSelectedLinkId,
         onDeleteTransfer = { transferUuid ->
             transfersViewModel.deleteTransfer(transferUuid)
             onDeleteTransfer()
@@ -89,8 +89,8 @@ fun SentScreen(
 @Composable
 private fun SentScreen(
     uiState: () -> TransferUiState,
-    navigateToDetails: (transferIdType: TransferIdType) -> Unit,
-    getSelectedTransferIdType: () -> TransferIdType?,
+    navigateToDetails: (linkId: TransferLinkId) -> Unit,
+    getSelectedLinkId: () -> TransferLinkId?,
     onDeleteTransfer: (String) -> Unit,
     shouldShowHeaderWhenEmpty: () -> Boolean = { false },
     organizationSwitcher: @Composable () -> Unit = { OrganizationSwitcher() },
@@ -116,7 +116,7 @@ private fun SentScreen(
             TransferItemList(
                 modifier = Modifier.fillMaxHeight(),
                 navigateToDetails = navigateToDetails,
-                getSelectedTransferIdType = getSelectedTransferIdType,
+                getSelectedLinkId = getSelectedLinkId,
                 onDeleteTransfer = onDeleteTransfer,
                 getTransfers = { transferUiStateSuccess.data },
                 header = TransferListHeader(
@@ -138,7 +138,7 @@ private fun Preview(@PreviewParameter(GroupedTransfersPreviewParameterProvider::
             SentScreen(
                 uiState = { TransferUiState.Success(transfers) },
                 navigateToDetails = {},
-                getSelectedTransferIdType = { null },
+                getSelectedLinkId = { null },
                 onDeleteTransfer = {},
                 organizationSwitcher = {},
             )

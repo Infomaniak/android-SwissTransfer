@@ -106,8 +106,8 @@
                 <data android:host="@string/preprod_host_v2" />
                 <data android:host="@string/prod_host" />
                 <data android:host="@string/prod_host_v2" />
-                <data android:pathPattern="/d/.*" />
                 <data android:pathPattern="/dl/.*" />
+                <data android:pathPattern="/transfers/.*/delete" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
