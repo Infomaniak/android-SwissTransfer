@@ -27,7 +27,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.infomaniak.core.network.networking.DefaultHttpClientProvider
-import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.multiplatform_swisstransfer.SharedApiUrlCreator
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.FileUi
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
@@ -102,10 +101,6 @@ class AppDownloadManager @Inject constructor(
                     val fileUi = nextFile() ?: break
 
                     val downloadUrl = sharedApiUrlCreator.downloadFileUrl(transferUi, fileUi.uid)
-                    if (downloadUrl == null) {
-                        SentryLog.wtf(TAG, "Finish with failure because downloadUrl is null")
-                        throw FailureException()
-                    }
 
                     var previousFileDownloadedBytes = 0L
                     downloadToPublicDownload(downloadUrl, transferUi, fileUi) { bytesSentTotal, _ ->
@@ -231,7 +226,6 @@ class AppDownloadManager @Inject constructor(
     ) : IOException("Failed to insert '$fileName' into MediaStore at '$path'")
 
     companion object {
-        private val TAG = AppDownloadManager::class.java.name
         private const val DEFAULT_BUFFER_SIZE: Long = 8 * 1024
         const val ROOT_FOLDER_NAME = "SwissTransfer"
 
