@@ -40,7 +40,7 @@ import io.ktor.client.request.accept
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
@@ -218,7 +218,7 @@ class AppDownloadManager @Inject constructor(
         }.execute { response ->
             val channel = response.bodyAsChannel()
             while (!channel.isClosedForRead) {
-                val packet = channel.readRemaining(DEFAULT_BUFFER_SIZE)
+                val packet = channel.readBuffer(DEFAULT_BUFFER_SIZE)
                 while (!packet.exhausted()) output.write(packet.readByteArray())
             }
             output.flush()
