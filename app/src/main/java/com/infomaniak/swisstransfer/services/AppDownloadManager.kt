@@ -44,7 +44,6 @@ import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,7 +96,7 @@ class AppDownloadManager @Inject constructor(
 
         suspend fun nextFile(): FileUi? = mutex.withLock { if (iterator.hasNext()) iterator.next() else null }
 
-        List(PARALLEL_DOWNLOADS_COUNT) {
+        repeat(PARALLEL_DOWNLOADS_COUNT) {
             launch {
                 while (isActive) {
                     val fileUi = nextFile() ?: break
@@ -116,7 +115,7 @@ class AppDownloadManager @Inject constructor(
                     }
                 }
             }
-        }.joinAll()
+        }
     }
 
     private suspend fun downloadToPublicDownload(
