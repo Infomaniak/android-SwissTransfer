@@ -253,6 +253,7 @@ dependencies {
     implementation(libs.swisstransfer.core)
     implementation(libs.swisstransfer.network)
     implementation(libs.swisstransfer.database)
+    implementation(libs.swisstransfer.upload)
 
     implementation(core.coil.compose)
     implementation(core.coil.video)

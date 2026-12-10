@@ -21,3 +21,4 @@ room-processing = { module = "androidx.room:room-compiler-processing", version.r
 swisstransfer-core = { module = "com.infomaniak.multiplatform_swisstransfer:STCore", version.ref = "swisstransfer" }
 swisstransfer-network = { module = "com.infomaniak.multiplatform_swisstransfer:STNetwork", version.ref = "swisstransfer" }
 swisstransfer-database = { module = "com.infomaniak.multiplatform_swisstransfer:STDatabase", version.ref = "swisstransfer" }
+swisstransfer-upload = { module = "com.infomaniak.multiplatform_swisstransfer:STUpload", version.ref = "swisstransfer" }
