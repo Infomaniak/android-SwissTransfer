@@ -51,7 +51,7 @@ import com.infomaniak.swisstransfer.ui.components.safeCurrentContent
 import com.infomaniak.swisstransfer.ui.components.selectItem
 import com.infomaniak.swisstransfer.ui.images.AppImages.AppIllus
 import com.infomaniak.swisstransfer.ui.images.illus.mascotWithMagnifyingGlass.MascotWithMagnifyingGlass
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel
 import com.infomaniak.swisstransfer.ui.screen.main.components.SwissTransferScaffold
 import com.infomaniak.swisstransfer.ui.screen.main.received.ReceivedScreen
@@ -72,7 +72,7 @@ import kotlinx.parcelize.Parcelize
 fun TransfersScreenWrapper(
     direction: TransferDirection,
     onHideBottomBarChange: (Boolean) -> Unit,
-    transferIdType: TransferIdType? = null,
+    linkId: TransferLinkId? = null,
     transfersViewModel: TransfersViewModel = hiltViewModel(),
     deeplinkViewModel: DeeplinkViewModel = hiltViewModel(),
 ) {
@@ -85,7 +85,7 @@ fun TransfersScreenWrapper(
             val isDeepLinkConsumed by deeplinkViewModel.isDeeplinkConsumed.collectAsStateWithLifecycle()
 
             HandleDeepLink(
-                transferIdType = transferIdType,
+                linkId = linkId,
                 isDeepLinkConsumed = { isDeepLinkConsumed },
                 consumeDeepLink = deeplinkViewModel::consumeDeepLink,
                 direction = direction,
@@ -110,18 +110,18 @@ fun TransfersScreenWrapper(
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun ThreePaneScaffoldNavigator<DestinationContent>.HandleDeepLink(
-    transferIdType: TransferIdType?,
+    linkId: TransferLinkId?,
     isDeepLinkConsumed: () -> Boolean,
     consumeDeepLink: () -> Unit,
     direction: TransferDirection,
 ) {
-    if (transferIdType != null && !isDeepLinkConsumed()) {
+    if (linkId != null && !isDeepLinkConsumed()) {
         consumeDeepLink()
         val context = LocalContext.current
         val windowAdaptiveInfo = LocalWindowAdaptiveInfo.current
 
         LaunchedEffect(Unit) {
-            navigateToDetails(context, windowAdaptiveInfo, direction, transferIdType)
+            navigateToDetails(context, windowAdaptiveInfo, direction, linkId)
         }
     }
 }
@@ -141,19 +141,19 @@ private fun ListPane(
     val scope = rememberCoroutineScope()
     when (direction) {
         TransferDirection.SENT -> SentScreen(
-            navigateToDetails = { transferIdType ->
-                scope.launch { navigator.navigateToDetails(context, windowAdaptiveInfo, direction, transferIdType) }
+            navigateToDetails = { linkId ->
+                scope.launch { navigator.navigateToDetails(context, windowAdaptiveInfo, direction, linkId) }
             },
-            getSelectedTransferIdType = navigator::getSelectedTransferIdType,
+            getSelectedLinkId = navigator::getSelectedLinkId,
             transfersViewModel = transfersViewModel,
             hasTransfer = updateHasTransfer,
             onDeleteTransfer = { if (isWindowLarge) scope.launch { navigator.popBackStack() } }
         )
         TransferDirection.RECEIVED -> ReceivedScreen(
-            navigateToDetails = { transferIdType ->
-                scope.launch { navigator.navigateToDetails(context, windowAdaptiveInfo, direction, transferIdType) }
+            navigateToDetails = { linkId ->
+                scope.launch { navigator.navigateToDetails(context, windowAdaptiveInfo, direction, linkId) }
             },
-            getSelectedTransferIdType = navigator::getSelectedTransferIdType,
+            getSelectedLinkId = navigator::getSelectedLinkId,
             transfersViewModel = transfersViewModel,
             hasTransfer = updateHasTransfer,
             onDeleteTransfer = { if (isWindowLarge) scope.launch { navigator.popBackStack() } }
@@ -166,30 +166,30 @@ private suspend fun ThreePaneScaffoldNavigator<DestinationContent>.navigateToDet
     context: Context,
     windowAdaptiveInfo: WindowAdaptiveInfo,
     direction: TransferDirection,
-    transferIdType: TransferIdType,
+    linkId: TransferLinkId,
 ) {
     val matomoScreen = when (direction) {
         TransferDirection.SENT -> MatomoScreen.SentTransferDetails
         TransferDirection.RECEIVED -> MatomoScreen.ReceivedTransferDetails
     }
     MatomoSwissTransfer.trackScreen(matomoScreen)
-    val item = DestinationContent.RootLevel(direction, transferIdType)
+    val item = DestinationContent.RootLevel(direction, linkId)
     selectItem(context, windowAdaptiveInfo, item)
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 private suspend fun ThreePaneScaffoldNavigator<DestinationContent>.navigateToFolder(
     direction: TransferDirection,
-    transferIdType: TransferIdType,
+    linkId: TransferLinkId,
     folderUuid: String,
 ) {
     MatomoSwissTransfer.trackScreen(MatomoScreen.TransferDetailsFileList)
-    navigateTo(ListDetailPaneScaffoldRole.Detail, DestinationContent.FolderLevel(direction, transferIdType, folderUuid))
+    navigateTo(ListDetailPaneScaffoldRole.Detail, DestinationContent.FolderLevel(direction, linkId, folderUuid))
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-private fun ThreePaneScaffoldNavigator<DestinationContent>.getSelectedTransferIdType(): TransferIdType? {
-    return currentDestination?.contentKey?.transferIdType
+private fun ThreePaneScaffoldNavigator<DestinationContent>.getSelectedLinkId(): TransferLinkId? {
+    return currentDestination?.contentKey?.linkId
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -212,14 +212,14 @@ private fun DetailPane(
             }
             is DestinationContent.RootLevel -> {
                 TransferDetailsScreen(
-                    transferIdType = targetDestination.transferIdType,
+                    linkId = targetDestination.linkId,
                     direction = targetDestination.direction,
                     navigateBack = navigateBack,
                     navigateToFolder = { selectedFolderUuid ->
                         scope.launch {
                             navigator.navigateToFolder(
                                 targetDestination.direction,
-                                targetDestination.transferIdType,
+                                targetDestination.linkId,
                                 selectedFolderUuid,
                             )
                         }
@@ -234,7 +234,7 @@ private fun DetailPane(
                     navigator = navigator,
                     folderUuid = targetDestination.folderUuid,
                     transferDirection = targetDestination.direction,
-                    transferIdType = targetDestination.transferIdType,
+                    linkId = targetDestination.linkId,
                     windowAdaptiveInfo = windowAdaptiveInfo,
                 )
             }
@@ -248,17 +248,17 @@ private fun ExistingTransferFilesDetails(
     navigator: ThreePaneScaffoldNavigator<DestinationContent>,
     folderUuid: String,
     transferDirection: TransferDirection,
-    transferIdType: TransferIdType,
+    linkId: TransferLinkId,
     windowAdaptiveInfo: WindowAdaptiveInfo,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     ExistingTransferFilesDetailsScreen(
         folderUuid = folderUuid,
-        transferIdType = transferIdType,
+        linkId = linkId,
         navigateToFolder = { selectedFolderUuid ->
             scope.launch {
-                navigator.navigateToFolder(transferDirection, transferIdType, selectedFolderUuid)
+                navigator.navigateToFolder(transferDirection, linkId, selectedFolderUuid)
             }
         },
         withFilesSize = false,
@@ -271,7 +271,7 @@ private fun ExistingTransferFilesDetails(
         // the FilesDetailsScreen's
         scope.launch {
             if (isWindowSmall(context)) navigator.navigateBack()
-            navigator.navigateToDetails(context, windowAdaptiveInfo, transferDirection, transferIdType)
+            navigator.navigateToDetails(context, windowAdaptiveInfo, transferDirection, linkId)
         }
     }
 }
@@ -299,18 +299,18 @@ fun NoSelectionEmptyState(hasTransfers: Boolean, modifier: Modifier = Modifier) 
 @Parcelize
 private sealed interface DestinationContent : Parcelable {
     val direction: TransferDirection
-    val transferIdType: TransferIdType
+    val linkId: TransferLinkId
 
     @Parcelize
     data class RootLevel(
         override val direction: TransferDirection,
-        override val transferIdType: TransferIdType,
+        override val linkId: TransferLinkId,
     ) : DestinationContent
 
     @Parcelize
     data class FolderLevel(
         override val direction: TransferDirection,
-        override val transferIdType: TransferIdType,
+        override val linkId: TransferLinkId,
         val folderUuid: String,
     ) : DestinationContent
 }
@@ -322,7 +322,7 @@ private fun Preview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             TransfersScreenWrapper(
                 TransferDirection.RECEIVED,
-                transferIdType = null,
+                linkId = null,
                 onHideBottomBarChange = {},
             )
         }

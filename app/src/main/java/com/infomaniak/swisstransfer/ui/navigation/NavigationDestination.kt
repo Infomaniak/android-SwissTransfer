@@ -27,9 +27,7 @@ import androidx.navigation.toRoute
 import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.swisstransfer.BuildConfig
 import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.MyAccountDestination.getDeeplinkDirection
-import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel.Companion.LINK_ID_TYPE
 import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel.Companion.SENT_DEEPLINK_SUFFIX
-import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel.Companion.TRANSFER_ID_TYPE
 import com.infomaniak.swisstransfer.ui.screen.newtransfer.pickfiles.components.TransferTypeUi
 import com.infomaniak.swisstransfer.ui.utils.animatedComposable
 import kotlinx.parcelize.Parcelize
@@ -43,47 +41,27 @@ sealed class MainNavigation : NavigationDestination() {
 
     protected inline fun <reified T : MainNavigation> NavGraphBuilder.getDeeplinkDirection(
         noinline content: @Composable (AnimatedContentScope.(NavBackStackEntry) -> Unit),
-        transferUuidName: String,
-        idTypeName: String = "",
+        linkIdName: String,
         suffix: String = "",
     ) {
-        val hostsAndPathPrefixes = listOf(
-            BuildConfig.BASE_URL to "d",
-            BuildConfig.BASE_URL to "dl",
-            BuildConfig.BASE_URL_V2 to "dl",
-        )
-        val deeplinkPaths = hostsAndPathPrefixes.map { (baseUrl, pathPrefix) ->
-            "$baseUrl/$pathPrefix/{$transferUuidName}/{$idTypeName}$suffix"
+        val deeplinkPaths = listOf(BuildConfig.BASE_URL, BuildConfig.BASE_URL_V2).map { baseUrl ->
+            "$baseUrl/dl/{$linkIdName}$suffix"
         }
 
         animatedComposable<T>(deepLinks = deeplinkPaths.map { navDeepLink<T>(it) }, content = content)
     }
 
-    protected fun toTransferIdType(id: String, idType: String): TransferIdType {
-        return when (idType) {
-            LINK_ID_TYPE -> TransferIdType.LinkId(id)
-            else -> TransferIdType.TransferId(id)
-        }
-    }
-
     // If it has to be renamed, don't forget to rename `*DestinationName` in the companion object too.
     @Serializable
-    data class SentDestination(
-        private val transferUuid: String? = null,
-        private val idType: String = TRANSFER_ID_TYPE,
-    ) : MainNavigation() {
+    data class SentDestination(private val linkId: String? = null) : MainNavigation() {
 
-        fun toTransferIdType(): TransferIdType? {
-            val value = transferUuid ?: return null
-            return toTransferIdType(id = value, idType)
-        }
+        fun toLinkId(): TransferLinkId? = linkId?.let(::TransferLinkId)
 
         companion object {
             fun NavGraphBuilder.sentDestination(content: @Composable (AnimatedContentScope.(NavBackStackEntry) -> Unit)) {
                 getDeeplinkDirection<SentDestination>(
                     content = content,
-                    transferUuidName = SentDestination::transferUuid.name,
-                    idTypeName = SentDestination::idType.name,
+                    linkIdName = SentDestination::linkId.name,
                     suffix = SENT_DEEPLINK_SUFFIX,
                 )
             }
@@ -92,35 +70,23 @@ sealed class MainNavigation : NavigationDestination() {
 
     // If it has to be renamed, don't forget to rename `*DestinationName` in the companion object too.
     @Serializable
-    data class ReceivedDestination(
-        private val transferUuid: String? = null,
-        private val idType: String = TRANSFER_ID_TYPE,
-    ) : MainNavigation() {
+    data class ReceivedDestination(private val linkId: String? = null) : MainNavigation() {
 
-        fun toTransferIdType(): TransferIdType? {
-            val value = transferUuid ?: return null
-            return toTransferIdType(id = value, idType)
-        }
+        fun toLinkId(): TransferLinkId? = linkId?.let(::TransferLinkId)
 
         companion object {
             fun NavGraphBuilder.receivedDestination(content: @Composable (AnimatedContentScope.(NavBackStackEntry) -> Unit)) {
                 getDeeplinkDirection<ReceivedDestination>(
                     content = content,
-                    transferUuidName = ReceivedDestination::transferUuid.name,
-                    idTypeName = ReceivedDestination::idType.name,
+                    linkIdName = ReceivedDestination::linkId.name,
                 )
             }
         }
     }
 
-    sealed interface TransferIdType : Parcelable {
-        @JvmInline
-        @Parcelize
-        value class TransferId(val value: String) : TransferIdType
-        @JvmInline
-        @Parcelize
-        value class LinkId(val value: String) : TransferIdType
-    }
+    @JvmInline
+    @Parcelize
+    value class TransferLinkId(val value: String) : Parcelable
 
     @Serializable
     data object MyAccountDestination : MainNavigation()

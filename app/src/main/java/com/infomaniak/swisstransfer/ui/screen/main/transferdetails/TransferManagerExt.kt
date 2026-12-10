@@ -32,8 +32,6 @@ import com.infomaniak.swisstransfer.services.AppDownloadManager
 import com.infomaniak.swisstransfer.services.DownloadWorker
 import com.infomaniak.swisstransfer.ui.screen.newtransfer.ThumbnailsLocalStorage
 import com.infomaniak.swisstransfer.ui.utils.extractExtensionOrFallback
-import com.infomaniak.swisstransfer.ui.utils.isV1
-import com.infomaniak.swisstransfer.ui.utils.isV2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -66,7 +64,7 @@ fun TransferManager.previewUriForFile(
     }
 
     val downloadStatusFlow = when {
-        transfer.isV2() && file.isFolder -> downloadWorkerScheduler.downloadStatusFlow(
+        file.isFolder -> downloadWorkerScheduler.downloadStatusFlow(
             transferId = transfer.uuid,
             folderId = file.uid,
         )
@@ -109,10 +107,7 @@ private fun Flow<DownloadStatus?>.toPreviewUriFlow(
         awaitCancellation()
     }
 
-    val uri = when {
-        transfer.isV1() -> downloadManager.uriFor(uniqueDownloadId)
-        else -> downloadManager.uriFor(uniqueDownloadId) ?: AppDownloadManager.uriFor(transfer, file)
-    }
+    val uri = downloadManager.uriFor(uniqueDownloadId) ?: AppDownloadManager.uriFor(transfer, file)
 
     val extension = extractExtension(file)
 
