@@ -21,14 +21,11 @@ import com.infomaniak.core.common.utils.endOfTheDay
 import com.infomaniak.core.common.utils.startOfTheDay
 import com.infomaniak.core.common.utils.tomorrow
 import com.infomaniak.multiplatform_swisstransfer.common.ext.toDateFromSeconds
-import com.infomaniak.multiplatform_swisstransfer.common.interfaces.transfers.Container
-import com.infomaniak.multiplatform_swisstransfer.common.interfaces.transfers.File
-import com.infomaniak.multiplatform_swisstransfer.common.interfaces.transfers.Transfer
+import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.FileUi
+import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
 import com.infomaniak.multiplatform_swisstransfer.common.models.TransferStatus
 import com.infomaniak.multiplatform_swisstransfer.common.utils.DateUtils.SECONDS_IN_A_DAY
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.ExperimentalTime
 
 object DummyTransfer {
@@ -37,123 +34,66 @@ object DummyTransfer {
     private val nowSeconds get() = Clock.System.now().epochSeconds
     private val nowDate = nowSeconds.toDateFromSeconds()
 
-    private val container1 = object : Container {
-        override var uuid: String = "transfer1Container"
-        override var duration: Long = 0L
-        override var createdDateTimestamp: Long = 0L
-        override var expiredDateTimestamp: Long = 0L
-        override var numberOfFiles: Int = 0
-        override var message: String? = null
-        override var needPassword: Boolean = false
-        override var language: String = "language"
-        override var sizeUploaded: Long = 0L
-        override var deletedDateTimestamp: Long? = null
-        override var swiftVersion: Int = 0
-        override var downloadLimit: Int = 20
-        override var source: String = "source"
-        override var files: List<File> = listOf(
-            createDummyFile(containerUUID = uuid, fileName = "cat no no.gif", mimeType = "image/gif"),
-            createDummyFile(containerUUID = uuid, fileName = "cat vibe.gif", mimeType = "image/gif"),
-        )
-    }
+    private val transfer1 = TransferUi(
+        uuid = "transfer1",
+        linkId = "transferLinkId1",
+        createdDateTimestamp = 0L,
+        expirationDateTimestamp = nowSeconds - 5L * SECONDS_IN_A_DAY,
+        sizeUploaded = 0L,
+        downloadLimit = 20,
+        downloadLeft = 12,
+        title = null,
+        message = null,
+        password = null,
+        files = listOf(
+            createDummyFile(fileName = "cat no no.gif", mimeType = "image/gif"),
+            createDummyFile(fileName = "cat vibe.gif", mimeType = "image/gif"),
+        ),
+        transferStatus = TransferStatus.READY,
+    )
 
-    val container2 = object : Container by container1 {
-        override val uuid: String = "transfer2container"
-    }
+    private val transfer2 = transfer1.copy(
+        uuid = "transfer2",
+        linkId = "transferLinkId2",
+        expirationDateTimestamp = nowDate.endOfTheDay().time / 1_000L,
+        transferStatus = TransferStatus.WAIT_VIRUS_CHECK,
+    )
 
-    val container3 = object : Container by container1 {
-        override val uuid: String = "transfer3container"
-    }
+    private val transfer3 = transfer2.copy(
+        uuid = "transfer3",
+        linkId = "transferLinkId3",
+        expirationDateTimestamp = nowDate.tomorrow().startOfTheDay().time / 1_000L,
+    )
 
-    val container4 = object : Container by container1 {
-        override val uuid: String = "transfer4container"
-    }
+    private val transfer4 = transfer2.copy(
+        uuid = "transfer4",
+        linkId = "transferLinkId4",
+        expirationDateTimestamp = nowSeconds + 5L * SECONDS_IN_A_DAY,
+    )
 
-    val container5 = object : Container by container1 {
-        override val uuid: String = "transfer5container"
-    }
+    private val transfer5 = transfer2.copy(
+        uuid = "transfer5",
+        linkId = "transferLinkId5",
+        downloadLeft = 0,
+        expirationDateTimestamp = nowSeconds + 10L * SECONDS_IN_A_DAY,
+    )
 
-    val transfer1 = object : Transfer {
-        override var linkUUID: String = "transferLinkUUID1"
-        override var containerUUID: String = "containerUUID"
-        override var downloadCounterCredit: Int = 12
-        override var createdDateTimestamp: Long = 0L
-        override var expiredDateTimestamp: Long = nowSeconds - 5L * SECONDS_IN_A_DAY
-        override var hasBeenDownloadedOneTime: Boolean = false
-        override var isMailSent: Boolean = true
-        override var downloadHost: String = "url"
-        override var container: Container = this@DummyTransfer.container1
-        override val transferStatus: TransferStatus = TransferStatus.READY
-    }
-
-    val transfer2 = object : Transfer by transfer1 {
-        override val linkUUID: String = "transfer2"
-        override val containerUUID: String = "container2"
-        override var expiredDateTimestamp: Long = nowDate.endOfTheDay().time / 1_000L
-        override val container: Container = container2
-        override val transferStatus: TransferStatus = TransferStatus.WAIT_VIRUS_CHECK
-    }
-
-    val transfer3 = object : Transfer by transfer1 {
-        override val linkUUID: String = "transfer3"
-        override val containerUUID: String = "container3"
-        override var expiredDateTimestamp: Long = nowDate.tomorrow().startOfTheDay().time / 1_000L
-        override val container: Container = container3
-        override val transferStatus: TransferStatus = TransferStatus.WAIT_VIRUS_CHECK
-    }
-
-    val transfer4 = object : Transfer by transfer1 {
-        override val linkUUID: String = "transfer4"
-        override val containerUUID: String = "container4"
-        override var expiredDateTimestamp: Long = nowSeconds + 5L * SECONDS_IN_A_DAY
-        override val container: Container = container4
-        override val transferStatus: TransferStatus = TransferStatus.WAIT_VIRUS_CHECK
-    }
-
-    val transfer5 = object : Transfer by transfer1 {
-        override val linkUUID: String = "transfer5"
-        override val containerUUID: String = "container5"
-        override var downloadCounterCredit: Int = 0
-        override var expiredDateTimestamp: Long = nowSeconds + 10L * SECONDS_IN_A_DAY
-        override val container: Container = container5
-        override val transferStatus: TransferStatus = TransferStatus.WAIT_VIRUS_CHECK
-    }
-
-    val expired: Transfer
-    val expiresToday: Transfer
-    val expiresTomorrow: Transfer
-    val notExpired: Transfer
-    val downloaded: Transfer
-
-    init {
-        expired = transfer1
-        expiresToday = transfer2
-        expiresTomorrow = transfer3
-        notExpired = transfer4
-        downloaded = transfer5
-    }
+    val expired: TransferUi = transfer1
+    val expiresToday: TransferUi = transfer2
+    val expiresTomorrow: TransferUi = transfer3
+    val notExpired: TransferUi = transfer4
+    val downloaded: TransferUi = transfer5
 
     val transfers = listOf(transfer1, transfer2, transfer3, transfer4, transfer5)
 
-    private fun createDummyFile(
-        containerUUID: String,
-        fileName: String,
-        mimeType: String? = null,
-    ): File = object : File {
-        override val containerUUID: String = containerUUID
-        override val uuid: String = "$fileName|whatever"
-        override val fileName: String = fileName
-        override val fileSizeInBytes: Long = 10_000_000L
-        override val downloadCounter: Int = 0
-        @OptIn(ExperimentalTime::class)
-        override val createdDateTimestamp: Long = (Clock.System.now() - 1.hours).epochSeconds
-        @OptIn(ExperimentalTime::class)
-        override val expiredDateTimestamp: Long = (Clock.System.now() + 7.days).epochSeconds
-        override val eVirus: String = ""
-        override val deletedDate: String? = null
-        override val mimeType: String? = mimeType
-        override val receivedSizeInBytes: Long = fileSizeInBytes
-        override val path: String? = null
-        override val thumbnailPath: String? = null
-    }
+    private fun createDummyFile(fileName: String, mimeType: String? = null): FileUi = FileUi(
+        uid = "$fileName|whatever",
+        fileName = fileName,
+        path = null,
+        isFolder = false,
+        fileSize = 10_000_000L,
+        mimeType = mimeType,
+        localPath = null,
+        thumbnailPath = null,
+    )
 }

@@ -18,21 +18,12 @@
 package com.infomaniak.swisstransfer.ui.utils
 
 import androidx.activity.ComponentActivity
-
-private val TRANSFER_DEEPLINK_REGEX = "https://.+/dl?/([^?]+)(?:\\?delete=(.+))?".toRegex()
+import com.infomaniak.multiplatform_swisstransfer.data.DeepLinkType
 
 fun ComponentActivity.hasValidTransferDeeplink(): Boolean {
-    val deeplink = intent?.data?.toString()
-    return deeplink?.matches(TRANSFER_DEEPLINK_REGEX) == true
-}
-
-fun ComponentActivity.getDeeplinkTransferData(): DeeplinkTransferData? {
-    return intent?.data?.let { deeplinkUri ->
-        val deeplinkGroupValues = TRANSFER_DEEPLINK_REGEX.find(deeplinkUri.toString())?.groupValues
-        val transferUuid = deeplinkGroupValues?.get(1)
-        val deleteToken = deeplinkGroupValues?.get(2)
-        DeeplinkTransferData(uuid = transferUuid, deleteToken = deleteToken)
+    val deeplink = intent?.data?.toString() ?: return false
+    return when (DeepLinkType.fromURL(deeplink)) {
+        is DeepLinkType.OpenTransfer, is DeepLinkType.DeleteTransfer -> true
+        is DeepLinkType.ImportTransferFromExtension, null -> false
     }
 }
-
-data class DeeplinkTransferData(val uuid: String?, val deleteToken: String?)

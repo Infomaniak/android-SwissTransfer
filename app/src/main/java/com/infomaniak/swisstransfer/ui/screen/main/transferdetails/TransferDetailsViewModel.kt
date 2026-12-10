@@ -45,9 +45,7 @@ import com.infomaniak.multiplatform_swisstransfer.network.exceptions.NetworkExce
 import com.infomaniak.swisstransfer.di.IoDispatcher
 import com.infomaniak.swisstransfer.di.UserAgent
 import com.infomaniak.swisstransfer.services.DownloadWorker
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType.LinkId
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType.TransferId
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.TransferDetailsViewModel.TransferDetailsUiState.Loading
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.TransferDetailsViewModel.TransferDetailsUiState.Success
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.TransferDetailsViewModel.TransferDetailsUiState.TransferError.Expired.ByDate
@@ -67,13 +65,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import splitties.toast.UnreliableToastApi
 import javax.inject.Inject
 
 @HiltViewModel
@@ -137,19 +133,16 @@ class TransferDetailsViewModel @Inject constructor(
     )
     //endregion
 
-    fun loadTransfer(transferIdType: TransferIdType) {
+    fun loadTransfer(linkId: TransferLinkId) {
         viewModelScope.launch {
             runCatching {
                 _isWrongDeeplinkPassword.emit(false)
 
-                val transfer = when (transferIdType) {
-                    is LinkId -> transferManager.getTransferByLinkId(transferIdType.value)
-                    is TransferId -> transferManager.getTransferFlow(transferIdType.value).first()
-                }
+                val transfer = transferManager.getTransferByLinkId(linkId.value)
 
                 when {
                     transfer == null -> {
-                        val transferId = handleTransferDeeplink(transferIdType, _deeplinkPassword)
+                        val transferId = handleTransferDeeplink(linkId, _deeplinkPassword)
                         _transferSourceFlow.emit(TransferSource.Local(transferId))
                     }
                     else -> {
@@ -189,17 +182,12 @@ class TransferDetailsViewModel @Inject constructor(
     }
 
     fun getTransferUrl(transferUi: TransferUi): String {
-        val linkId = transferUi.linkId
-        return when (transferUi.apiSource) {
-            TransferUi.ApiSource.V1 -> sharedApiUrlCreator.shareTransferUrl(transferUi.uuid)
-            TransferUi.ApiSource.V2 if linkId != null -> sharedApiUrlCreator.shareTransferV2Url(linkId)
-            else -> {
-                SentryLog.wtf(TAG, "The transfer is missing a linkId") { scope ->
-                    scope.extras["transferUuid"] = transferUi.uuid
-                }
-                ""
+        val linkId = transferUi.linkId ?: return "".also {
+            SentryLog.wtf(TAG, "The transfer is missing a linkId") { scope ->
+                scope.extras["transferUuid"] = transferUi.uuid
             }
         }
+        return sharedApiUrlCreator.shareTransferV2Url(linkId)
     }
 
     suspend fun handleTransferDownload(
@@ -224,13 +212,9 @@ class TransferDetailsViewModel @Inject constructor(
         return transferManager.previewUriForFile(transfer, file, downloadWorkerScheduler, thumbnailsLocalStorage)
     }
 
-    @OptIn(UnreliableToastApi::class)
-    private suspend fun handleTransferDeeplink(transferIdType: TransferIdType, password: String): String {
+    private suspend fun handleTransferDeeplink(linkId: TransferLinkId, password: String): String {
         return runCatching {
-            val transferId = when (transferIdType) {
-                is LinkId -> transferManager.addTransferByLinkIdApiV2(linkId = transferIdType.value, password = password)
-                is TransferId -> transferManager.addTransferByLinkUUIDApiV1(transferUuid = transferIdType.value, password)
-            }
+            val transferId = transferManager.addTransferByLinkIdApiV2(linkId = linkId.value, password = password)
 
             _isWrongDeeplinkPassword.emit(false)
             _isDeeplinkNeedingPassword.emit(false)
@@ -252,9 +236,9 @@ class TransferDetailsViewModel @Inject constructor(
         }.getOrThrow()
     }
 
-    fun deleteTransfer(transferIdType: TransferIdType) {
+    fun deleteTransfer(linkId: TransferLinkId) {
         viewModelScope.launch {
-            deleteTransfer.delete(transferIdType)
+            deleteTransfer.delete(linkId)
         }
     }
 
@@ -268,15 +252,6 @@ class TransferDetailsViewModel @Inject constructor(
         TransferStatus.WAIT_VIRUS_CHECK -> WaitVirusCheck
         TransferStatus.VIRUS_DETECTED -> VirusDetected(isInLocal)
         null -> Deleted(isInLocal)
-    }
-
-    private suspend fun TransferManager.addTransferByLinkUUIDApiV1(transferUuid: String, password: String): String {
-        addTransferByLinkUUID(
-            linkUUID = transferUuid,
-            password = password,
-            transferDirection = TransferDirection.RECEIVED,
-        )
-        return transferUuid
     }
 
     sealed interface TransferDetailsUiState {

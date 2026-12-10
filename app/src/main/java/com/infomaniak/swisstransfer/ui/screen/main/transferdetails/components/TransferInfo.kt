@@ -36,16 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.infomaniak.core.ui.compose.margin.Margin
 import com.infomaniak.core.ui.compose.preview.PreviewLightAndDark
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
-import com.infomaniak.multiplatform_swisstransfer.common.models.TransferDirection
 import com.infomaniak.swisstransfer.R
 import com.infomaniak.swisstransfer.ui.components.TextDotText
 import com.infomaniak.swisstransfer.ui.images.AppImages.AppIcons
-import com.infomaniak.swisstransfer.ui.images.icons.ArrowDownFile
 import com.infomaniak.swisstransfer.ui.images.icons.Clock
 import com.infomaniak.swisstransfer.ui.images.icons.FileZip
 import com.infomaniak.swisstransfer.ui.previewparameter.TransferUiListPreviewParameter
@@ -53,16 +50,12 @@ import com.infomaniak.swisstransfer.ui.theme.Dimens
 import com.infomaniak.swisstransfer.ui.theme.SwissTransferTheme
 import com.infomaniak.swisstransfer.ui.utils.HumanReadableSizeUtils
 import com.infomaniak.swisstransfer.ui.utils.getWholeDate
-import com.infomaniak.swisstransfer.ui.utils.isV1
 
 @Composable
 fun TransferInfo(getTransfer: () -> TransferUi, modifier: Modifier = Modifier) {
 
     val filesCount by remember { derivedStateOf { getTransfer().files.count() } }
-    val downloadedCount by remember { derivedStateOf { getTransfer().downloadLimit - getTransfer().downloadLeft } }
-    val downloadLimit by remember { derivedStateOf { getTransfer().downloadLimit } }
     val sizeUploaded by remember { derivedStateOf { getTransfer().sizeUploaded } }
-    val direction by remember { derivedStateOf { getTransfer().direction } }
 
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -85,15 +78,6 @@ fun TransferInfo(getTransfer: () -> TransferUi, modifier: Modifier = Modifier) {
             icon = AppIcons.Clock,
             text = getTransfer().getWholeDate(),
         )
-
-        if (direction == TransferDirection.SENT && getTransfer().isV1()) {
-            HorizontalDivider(modifier = Modifier.padding(vertical = Margin.Medium))
-
-            IconText(
-                icon = AppIcons.ArrowDownFile,
-                text = stringResource(R.string.downloadedTransferLabel, downloadedCount, downloadLimit),
-            )
-        }
     }
 }
 

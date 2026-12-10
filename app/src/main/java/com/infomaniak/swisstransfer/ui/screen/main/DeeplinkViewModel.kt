@@ -36,18 +36,13 @@ class DeeplinkViewModel @Inject constructor(
         if (!isDeeplinkConsumed.value) savedStateHandle[IS_DEEPLINK_CONSUMED_KEY] = true
     }
 
-    suspend fun getDeeplinkTransferDirection(transferIdOrLinkId: String, isApiV2: Boolean): TransferDirection? {
-        return when {
-            isApiV2 -> transferManager.getTransferByLinkId(transferIdOrLinkId)?.direction
-            else -> transferManager.getTransferByUUID(transferIdOrLinkId)?.direction
-        }
+    suspend fun getDeeplinkTransferDirection(linkId: String): TransferDirection? {
+        return transferManager.getTransferByLinkId(linkId)?.direction
     }
 
     companion object {
 
         const val SENT_DEEPLINK_SUFFIX = "/sent"
-        const val LINK_ID_TYPE = "linkId"
-        const val TRANSFER_ID_TYPE = "transferId"
 
         private const val IS_DEEPLINK_CONSUMED_KEY = "isDeepLinkConsumed"
     }

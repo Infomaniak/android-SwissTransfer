@@ -41,31 +41,33 @@ import androidx.lifecycle.Lifecycle.State
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.infomaniak.core.common.cancellable
 import com.infomaniak.core.inappreview.reviewmanagers.InAppReviewManager
 import com.infomaniak.core.inappupdate.ui.composable.UpdateRequiredScreen
 import com.infomaniak.core.inappupdate.updatemanagers.InAppUpdateManager
+import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.multiplatform_swisstransfer.common.models.TransferDirection
 import com.infomaniak.multiplatform_swisstransfer.data.DeepLinkType
 import com.infomaniak.multiplatform_swisstransfer.managers.TransferManager
-import com.infomaniak.multiplatform_swisstransfer.network.utils.ApiUrlMatcher
+import com.infomaniak.multiplatform_swisstransfer.network.exceptions.NetworkException
 import com.infomaniak.swisstransfer.R
 import com.infomaniak.swisstransfer.ui.components.ButtonType
 import com.infomaniak.swisstransfer.ui.components.LargeButton
 import com.infomaniak.swisstransfer.ui.components.dialog.ReviewAlertDialog
 import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel
-import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel.Companion.LINK_ID_TYPE
 import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel.Companion.SENT_DEEPLINK_SUFFIX
-import com.infomaniak.swisstransfer.ui.screen.main.DeeplinkViewModel.Companion.TRANSFER_ID_TYPE
 import com.infomaniak.swisstransfer.ui.screen.main.MainScreen
 import com.infomaniak.swisstransfer.ui.screen.main.settings.MyAccountViewModel
 import com.infomaniak.swisstransfer.ui.screen.main.transfers.components.DeleteTransferDialog
 import com.infomaniak.swisstransfer.ui.theme.SwissTransferTheme
 import com.infomaniak.swisstransfer.ui.utils.AccountUtils
 import com.infomaniak.swisstransfer.ui.utils.isDarkTheme
+import com.infomaniak.swisstransfer.ui.utils.showToast
 import com.infomaniak.swisstransfer.ui.utils.wrapWithLocaleFallback
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.infomaniak.core.common.R as RCore
 import com.infomaniak.core.inappupdate.R as RInAppUpdate
 
 @AndroidEntryPoint
@@ -100,7 +102,7 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
         }
 
         lifecycleScope.launch {
-            lifecycle.repeatOnLifecycle(State.STARTED) { transferManager.tryUpdatingAllTransfers() }
+            lifecycle.repeatOnLifecycle(State.STARTED) { transferManager.fetchWaitingTransfers() }
         }
 
         lifecycleScope.launch {
@@ -113,17 +115,12 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
                     intent.setData(null)
                 }
                 is DeepLinkType.OpenTransfer -> {
-                    val isApiV2 = ApiUrlMatcher.isV2Url(deeplinkUrl)
                     deeplinkTransferDirection = deeplinkViewModel.getDeeplinkTransferDirection(
-                        transferIdOrLinkId = deepLinkTypeFromURL.uuid,
-                        isApiV2 = isApiV2,
+                        linkId = deepLinkTypeFromURL.linkId,
                     ) ?: TransferDirection.RECEIVED
-                    val idType = if (isApiV2) LINK_ID_TYPE else TRANSFER_ID_TYPE
                     if (deeplinkTransferDirection == TransferDirection.SENT) {
                         // Modify the intent to avoid conflict between the `Sent` and `Received` deeplinks
-                        intent.setData(("$deeplinkUrl/$idType$SENT_DEEPLINK_SUFFIX").toUri())
-                    } else if (deeplinkTransferDirection == TransferDirection.RECEIVED) {
-                        intent.setData(("$deeplinkUrl/$idType").toUri())
+                        intent.setData(("$deeplinkUrl$SENT_DEEPLINK_SUFFIX").toUri())
                     }
                 }
                 else -> Unit
@@ -203,16 +200,31 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
             DeleteTransferDialog(
                 closeAlertDialog = ::dismissDeleteDialog,
                 onConfirmation = {
-                    lifecycleScope.launch {
-                        if (deepLinkTypeFromURL is DeepLinkType.DeleteTransfer)
-                            transferManager.deleteTransfer(
-                                deepLinkTypeFromURL.uuid,
-                                deepLinkTypeFromURL.token,
-                            )
+                    if (deepLinkTypeFromURL is DeepLinkType.DeleteTransfer) lifecycleScope.launch {
+                        deleteGuestTransfer(deepLinkTypeFromURL)
                     }
                     dismissDeleteDialog()
                 },
             )
         }
+    }
+
+    private suspend fun deleteGuestTransfer(deleteTransfer: DeepLinkType.DeleteTransfer) {
+        runCatching {
+            transferManager.deleteGuestTransfer(transferId = deleteTransfer.transferId, signature = deleteTransfer.signature)
+        }.cancellable().onSuccess { isDeleted ->
+            if (!isDeleted) showToast(RCore.string.anErrorHasOccurred)
+        }.onFailure { exception ->
+            if (exception !is NetworkException) SentryLog.e(TAG, "Failed to delete a guest transfer from a deeplink", exception)
+            val errorResId = when (exception) {
+                is NetworkException -> RCore.string.connectionError
+                else -> RCore.string.anErrorHasOccurred
+            }
+            showToast(errorResId)
+        }
+    }
+
+    companion object {
+        private val TAG = MainActivity::class.java.simpleName
     }
 }
