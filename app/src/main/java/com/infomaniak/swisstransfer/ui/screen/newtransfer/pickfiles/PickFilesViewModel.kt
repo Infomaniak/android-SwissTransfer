@@ -40,10 +40,12 @@ import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.core.ui.compose.basics.CallableState
 import com.infomaniak.core.ui.compose.basics.collectAsState
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.FileUi
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.multiplatform_swisstransfer.managers.AccountManager
 import com.infomaniak.multiplatform_swisstransfer.managers.AppSettingsManager
 import com.infomaniak.multiplatform_swisstransfer.utils.FileUtils
 import com.infomaniak.swisstransfer.di.IoDispatcher
+import com.infomaniak.swisstransfer.ui.MatomoSwissTransfer
 import com.infomaniak.swisstransfer.ui.screen.main.settings.DownloadLimitOption
 import com.infomaniak.swisstransfer.ui.screen.main.settings.DownloadLimitOption.Companion.toTransferOption
 import com.infomaniak.swisstransfer.ui.screen.main.settings.EmailLanguageOption
@@ -103,7 +105,7 @@ class PickFilesViewModel @Inject constructor(
 
     val filesDetailsUiState: StateFlow<FilesDetailsUiState>
 
-    val openFilePickerEvent: ReceiveChannel<Unit>
+    val openFilePickerEvent: ReceiveChannel<MatomoCategory?>
 
     val importedFilesDebounced: StateFlow<List<FileUi>>
 
@@ -122,7 +124,7 @@ class PickFilesViewModel @Inject constructor(
     }
 
     private val sendRequest = CallableState<Unit>()
-    private val _openFilePickerEvent: Channel<Unit> = Channel<Unit>(capacity = CONFLATED).also { openFilePickerEvent = it }
+    private val _openFilePickerEvent: Channel<MatomoCategory?> = Channel<MatomoCategory?>(capacity = CONFLATED).also { openFilePickerEvent = it }
 
     sealed interface CanSendStatus {
         data object Yes : CanSendStatus
@@ -285,6 +287,7 @@ class PickFilesViewModel @Inject constructor(
                 validateCurrentRecipientEmail()
                 val newTransferParams = extractNewTransferParams()
                 appSettingsManager.setLastAuthorEmail(newTransferParams.authorEmail)
+                MatomoSwissTransfer.trackNewTransferDataEvent(selectedTransferTypeFlow.value.dbValue.matomoName)
                 UploadForegroundService.commitUploadSession(newTransferParams)
             }
         }
@@ -312,13 +315,13 @@ class PickFilesViewModel @Inject constructor(
     private suspend fun handleOpenReason(isFirstOpen: Boolean) {
         when (val reason = newTransferOpenManager.readOpenReason()) {
             is NewTransferOpenManager.Reason.ExternalShareIncoming -> importUris(reason.uris)
-            NewTransferOpenManager.Reason.Other -> {
+            is NewTransferOpenManager.Reason.Other -> {
                 val noUploadOngoing = UploadForegroundService.uploadStateFlow.value == null
                 val hasNoPickedFiles = with(UploadForegroundService) {
                     pickedFilesFlow.value.isEmpty() && !isHandlingPickedFilesFlow.value
                 }
-                if (noUploadOngoing && hasNoPickedFiles && isFirstOpen) {
-                    _openFilePickerEvent.send(Unit)
+                if (shouldOpenStartupFilePicker(noUploadOngoing, hasNoPickedFiles, isFirstOpen)) {
+                    _openFilePickerEvent.send(reason.importOrigin)
                 }
             }
         }
@@ -498,6 +501,10 @@ class PickFilesViewModel @Inject constructor(
 //endregion
 
     companion object {
+        fun shouldOpenStartupFilePicker(noUploadOngoing: Boolean, hasNoPickedFiles: Boolean, isFirstOpen: Boolean): Boolean {
+            return noUploadOngoing && hasNoPickedFiles && isFirstOpen
+        }
+
         private val TAG = PickFilesViewModel::class.java.simpleName
 
         private const val PASSWORD_MIN_LENGTH = 6

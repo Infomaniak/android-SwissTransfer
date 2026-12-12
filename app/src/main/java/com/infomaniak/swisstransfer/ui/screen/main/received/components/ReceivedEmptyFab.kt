@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.infomaniak.core.ui.compose.margin.Margin
 import com.infomaniak.core.ui.compose.preview.PreviewLightAndDark
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.swisstransfer.R
 import com.infomaniak.swisstransfer.ui.components.NewTransferFab
 import com.infomaniak.swisstransfer.ui.components.NewTransferFabType
@@ -71,6 +72,7 @@ fun ReceivedEmptyFab(isMessageVisible: () -> Boolean, modifier: Modifier = Modif
         NewTransferFab(
             modifier = Modifier.constrainAs(fab) {},
             newTransferFabType = NewTransferFabType.BOTTOM_BAR,
+            matomoCategory = MatomoCategory.ImportFileFromReceived,
         )
     }
 }

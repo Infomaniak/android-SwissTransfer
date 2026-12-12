@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infomaniak.core.ui.compose.preview.PreviewAllWindows
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoScreen
 import com.infomaniak.swisstransfer.R
 import com.infomaniak.swisstransfer.ui.MatomoSwissTransfer
@@ -108,7 +109,10 @@ private fun SentScreen(
         floatingActionButton = {
             val hasTransfers = (uiState() as? TransferUiState.Success)?.data?.isNotEmpty() == true
             if (isWindowSmall() && hasTransfers) {
-                NewTransferFab(newTransferFabType = NewTransferFabType.BOTTOM_BAR)
+                NewTransferFab(
+                    newTransferFabType = NewTransferFabType.BOTTOM_BAR,
+                    matomoCategory = MatomoCategory.ImportFileFromSent,
+                )
             }
         },
     ) {
