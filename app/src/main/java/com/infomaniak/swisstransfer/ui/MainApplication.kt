@@ -46,7 +46,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
@@ -156,17 +155,20 @@ class MainApplication : Application(), Configuration.Provider {
          *   and we don't want to send them to Sentry
          */
         private fun Context.configureSentry() {
-            val isSentryEnabled: StateFlow<Boolean> = dataManagementDataStore.data
-                .map { prefs ->
-                    prefs[IsSentryAuthorized.dataStoreKey] ?: DataManagementPreferencesDefaults.IsSentryAuthorizedDefault
-                }
-                .stateIn(applicationScope, SharingStarted.Eagerly, initialValue = false)
+            // Starts Sentry once the stored choice is read, as its session tracking only reads that choice when it starts
+            applicationScope.launch {
+                val isSentryEnabled: StateFlow<Boolean> = dataManagementDataStore.data
+                    .map { prefs ->
+                        prefs[IsSentryAuthorized.dataStoreKey] ?: DataManagementPreferencesDefaults.IsSentryAuthorizedDefault
+                    }
+                    .stateIn(applicationScope)
 
-            configureSentry(
-                isDebug = BuildConfig.DEBUG,
-                isSentryTrackingEnabled = { isSentryEnabled.value },
-                isFilteredException = { exception -> exception is KmpNetworkException },
-            )
+                configureSentry(
+                    isDebug = BuildConfig.DEBUG,
+                    isSentryTrackingEnabled = { isSentryEnabled.value },
+                    isFilteredException = { exception -> exception is KmpNetworkException },
+                )
+            }
         }
     }
 }
