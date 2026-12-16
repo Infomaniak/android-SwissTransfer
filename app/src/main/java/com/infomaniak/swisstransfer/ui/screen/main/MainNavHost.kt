@@ -61,7 +61,7 @@ fun MainNavHost(
                     val args = it.toRoute<SentDestination>()
                     TransfersScreenWrapper(
                         direction = TransferDirection.SENT,
-                        transferIdType = args.toTransferIdType(),
+                        linkId = args.toLinkId(),
                         onHideBottomBarChange = onHideBottomBarChange,
                     )
                 }
@@ -69,7 +69,7 @@ fun MainNavHost(
                     val args = it.toRoute<ReceivedDestination>()
                     TransfersScreenWrapper(
                         direction = TransferDirection.RECEIVED,
-                        transferIdType = args.toTransferIdType(),
+                        linkId = args.toLinkId(),
                         onHideBottomBarChange = onHideBottomBarChange,
                     )
                 }

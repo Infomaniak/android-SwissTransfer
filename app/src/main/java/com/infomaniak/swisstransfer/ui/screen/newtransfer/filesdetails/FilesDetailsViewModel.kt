@@ -29,7 +29,7 @@ import com.infomaniak.multiplatform_swisstransfer.managers.TransferManager
 import com.infomaniak.swisstransfer.di.IoDispatcher
 import com.infomaniak.swisstransfer.di.UserAgent
 import com.infomaniak.swisstransfer.services.DownloadWorker
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.DownloadTarget
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.TransferDownloadUi
 import com.infomaniak.swisstransfer.ui.screen.main.transferdetails.downloadSelectedFiles
@@ -59,11 +59,8 @@ class FilesDetailsViewModel @Inject constructor(
         return fileManager.getFilesFromTransfer(folderUuid)
     }
 
-    fun transferFlow(transferIdType: TransferIdType): Flow<TransferUi> {
-        return when (transferIdType) {
-            is TransferIdType.LinkId -> transferManager.getTransferByLinkIdFlow(transferIdType.value).filterNotNull()
-            is TransferIdType.TransferId -> transferManager.getTransferFlow(transferIdType.value).filterNotNull()
-        }
+    fun transferFlow(linkId: TransferLinkId): Flow<TransferUi> {
+        return transferManager.getTransferByLinkIdFlow(linkId.value).filterNotNull()
     }
 
     fun previewUriForFile(transfer: TransferUi, file: FileUi): Flow<Uri?> {
@@ -92,16 +89,13 @@ class FilesDetailsViewModel @Inject constructor(
     )
 
     fun triggerFilesSelectionDownload(
-        transferIdType: TransferIdType,
+        linkId: TransferLinkId,
         selectedFiles: List<FileUi>,
         direction: TransferDirection,
     ) {
         if (selectedFiles.isEmpty()) return
         viewModelScope.launch(ioDispatcher) {
-            val transfer = when (transferIdType) {
-                is TransferIdType.TransferId -> transferManager.getTransferFlow(transferIdType.value).filterNotNull().first()
-                is TransferIdType.LinkId -> transferManager.getTransferByLinkIdFlow(transferIdType.value).filterNotNull().first()
-            }
+            val transfer = transferManager.getTransferByLinkIdFlow(linkId.value).filterNotNull().first()
 
             downloadSelectedFiles(
                 transfer = transfer,

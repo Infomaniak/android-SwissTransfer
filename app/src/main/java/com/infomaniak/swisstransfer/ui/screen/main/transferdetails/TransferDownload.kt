@@ -19,7 +19,6 @@
 
 package com.infomaniak.swisstransfer.ui.screen.main.transferdetails
 
-import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.net.Uri
 import androidx.lifecycle.Lifecycle
@@ -46,8 +45,6 @@ import com.infomaniak.swisstransfer.services.AppDownloadManager
 import com.infomaniak.swisstransfer.services.DownloadWorker
 import com.infomaniak.swisstransfer.ui.MatomoSwissTransfer
 import com.infomaniak.swisstransfer.ui.utils.hasPreview
-import com.infomaniak.swisstransfer.ui.utils.isV1
-import com.infomaniak.swisstransfer.ui.utils.isV2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -68,8 +65,6 @@ import splitties.coroutines.repeatWhileActive
 import splitties.experimental.ExperimentalSplittiesApi
 import splitties.systemservices.downloadManager
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 
 private const val HANDLED_ABOVE = "FileSelection should never reach this branch as it's handled separately"
@@ -167,8 +162,8 @@ private suspend fun handleSingleDownload(
 }
 
 private fun DownloadTarget.needsDownloadWorker(transfer: TransferUi): Boolean = when (this) {
-    is DownloadTarget.SingleFile -> transfer.isV2() && file.isFolder
-    is DownloadTarget.EntireTransfer -> transfer.isV2()
+    is DownloadTarget.SingleFile -> file.isFolder
+    is DownloadTarget.EntireTransfer -> true
     is DownloadTarget.FileSelection -> error(HANDLED_ABOVE)
 }
 
@@ -248,7 +243,6 @@ private suspend fun handleOpenRequests(
 ): Nothing = downloadStatusFlow.collectLatest { status ->
     if (status !is DownloadStatus.Complete) return@collectLatest
     val uri = when {
-        transfer.isV1() -> downloadManager.uriFor(id)
         downloadTarget is DownloadTarget.SingleFile -> {
             downloadManager.uriFor(id) ?: AppDownloadManager.uriFor(transfer, downloadTarget.file)
         }
@@ -294,7 +288,7 @@ private fun currentOrNewDownloadManagerId(
         }
     }.let {
         val isSingleNonFolderFile = downloadTarget is DownloadTarget.SingleFile && !downloadTarget.file.isFolder
-        if (transfer.isV1() || isSingleNonFolderFile) it.distinctUntilChanged() else it
+        if (isSingleNonFolderFile) it.distinctUntilChanged() else it
     }
 }
 
@@ -319,7 +313,6 @@ private suspend fun isFileDeleted(id: UniqueDownloadId, transfer: TransferUi, do
     repeat(2) { attemptIndex ->
         runCatching {
             return when {
-                transfer.isV1() -> downloadManager.doesFileExist(id).not()
                 downloadTarget is DownloadTarget.SingleFile -> {
                     downloadManager.doesFileExist(id).not() && AppDownloadManager.doesFileExist(transfer, downloadTarget.file)
                         .not()
@@ -352,31 +345,25 @@ private suspend fun getNewDownloadId(
     direction: TransferDirection?,
 ): UniqueDownloadId? {
     ui.awaitDownloadRequest()
-    val newId = when {
-        downloadTarget is DownloadTarget.FileSelection -> error("FileSelection is handled separately")
-        downloadTarget is DownloadTarget.SingleFile && transfer.isV2() && downloadTarget.file.isFolder -> {
+    val newId = when (downloadTarget) {
+        is DownloadTarget.FileSelection -> error("FileSelection is handled separately")
+        is DownloadTarget.SingleFile if downloadTarget.file.isFolder -> {
             downloadWorkerScheduler.scheduleWork(
                 transferId = transfer.uuid,
                 folderId = downloadTarget.file.uid,
             )
         }
-        downloadTarget is DownloadTarget.EntireTransfer && transfer.isV2() -> {
+        is DownloadTarget.EntireTransfer -> {
             downloadWorkerScheduler.scheduleWork(
                 transferId = transfer.uuid,
                 folderId = null,
             )
         }
-        downloadTarget is DownloadTarget.SingleFile -> {
+        is DownloadTarget.SingleFile -> {
             val request = buildDownloadRequest(transfer, downloadTarget.file, apiUrlCreator, userAgent, direction)
                 ?: return null
             downloadManager.startDownloadingFile(request)
         }
-        downloadTarget is DownloadTarget.EntireTransfer -> {
-            val request = buildDownloadRequest(transfer, null, apiUrlCreator, userAgent, direction)
-                ?: return null
-            downloadManager.startDownloadingFile(request)
-        }
-        else -> error("Unreachable")
     }
 
     val fileUid = downloadTarget.fileOrNull?.uid
@@ -398,7 +385,7 @@ suspend fun downloadSelectedFiles(
     direction: TransferDirection,
 ) {
     files.forEach { file ->
-        if (transfer.isV2() && file.isFolder) {
+        if (file.isFolder) {
             val newId = downloadWorkerScheduler.scheduleWork(
                 transferId = transfer.uuid,
                 folderId = file.uid,
@@ -422,45 +409,23 @@ suspend fun downloadSelectedFiles(
     }
 }
 
-@SuppressLint("SimpleDateFormat")
-private val dateFormatWithSeconds = SimpleDateFormat("yyyy-MM-dd_HHmmss")
-
-private fun currentDateTimeWithSecondsString(): String {
-    return dateFormatWithSeconds.format(Date())
-}
-
 private suspend fun buildDownloadRequest(
     transfer: TransferUi,
-    targetFile: FileUi?,
+    targetFile: FileUi,
     apiUrlCreator: SharedApiUrlCreator,
     userAgent: String,
     direction: TransferDirection?
 ): DownloadManager.Request? {
 
-    val url: String
-    val name: String
-
     direction?.let { MatomoSwissTransfer.trackTransferEvent(it, MatomoName.DownloadTransfer) }
 
-    when {
-        targetFile != null -> {
-            url = apiUrlCreator.downloadFileUrl(transfer, targetFile.uid) ?: return null
-            val fileName = DownloadManagerUtils.withoutProblematicCharacters(targetFile.fileName)
-            name = "SwissTransfer/$fileName${if (targetFile.isFolder) ".zip" else ""}"
-        }
-        transfer.apiSource == TransferUi.ApiSource.V1 -> {
-            url = apiUrlCreator.downloadFilesUrl(transfer.uuid) ?: return null
-            val fileName = currentDateTimeWithSecondsString()
-            name = "SwissTransfer/$fileName.zip"
-        }
-        else -> return null
-    }
+    val url: String = apiUrlCreator.downloadFileUrl(transfer, targetFile.uid)
+    val fileName = DownloadManagerUtils.withoutProblematicCharacters(targetFile.fileName)
+    val name = "SwissTransfer/$fileName${if (targetFile.isFolder) ".zip" else ""}"
 
     val extraHeaders = buildSet {
-        if (transfer.apiSource == TransferUi.ApiSource.V2) {
-            val password = transfer.password ?: return@buildSet
-            add("Transfer-Password" to password)
-        }
+        val password = transfer.password ?: return@buildSet
+        add("Transfer-Password" to password)
     }
 
     return runCatching {

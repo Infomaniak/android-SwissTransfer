@@ -21,7 +21,7 @@ import com.infomaniak.core.common.cancellable
 import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.multiplatform_swisstransfer.managers.TransferManager
 import com.infomaniak.swisstransfer.di.IoDispatcher
-import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferIdType
+import com.infomaniak.swisstransfer.ui.navigation.MainNavigation.TransferLinkId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -37,11 +37,8 @@ class DeleteTransferUseCase @Inject constructor(
         }
     }
 
-    suspend fun delete(transferIdType: TransferIdType) {
-        val transferId = when (transferIdType) {
-            is TransferIdType.TransferId -> transferIdType.value
-            is TransferIdType.LinkId -> transferManager.getTransferByLinkId(transferIdType.value)?.uuid
-        }
+    suspend fun delete(linkId: TransferLinkId) {
+        val transferId = transferManager.getTransferByLinkId(linkId.value)?.uuid
         if (transferId == null) {
             SentryLog.wtf(TAG, "The transferId cannot be null")
         } else {
@@ -51,7 +48,7 @@ class DeleteTransferUseCase @Inject constructor(
 
     private suspend fun delete(transferUuid: String) {
         runCatching {
-            transferManager.deleteTransfer(transferUuid)
+            transferManager.deleteTransferLocally(transferUuid)
         }.cancellable().onFailure {
             SentryLog.e(TAG, "Failure for deleteTransfer", it)
         }
