@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.infomaniak.core.ui.compose.margin.Margin
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.swisstransfer.R
 import com.infomaniak.swisstransfer.ui.LocalUser
 import com.infomaniak.swisstransfer.ui.NewTransferActivity
@@ -67,7 +68,6 @@ import com.infomaniak.swisstransfer.ui.navigation.MainNavigation
 import com.infomaniak.swisstransfer.ui.navigation.NavigationItem
 import com.infomaniak.swisstransfer.ui.navigation.rememberArrowAnimationState
 import com.infomaniak.swisstransfer.ui.theme.SwissTransferTheme
-import com.infomaniak.swisstransfer.ui.utils.launchActivity
 import kotlinx.coroutines.launch
 
 /**
@@ -205,7 +205,7 @@ private fun AppNavigationRail(
                 Spacer(modifier = Modifier.weight(1f))
 
                 SwissTransferFab(
-                    onClick = { context.launchActivity(NewTransferActivity::class) },
+                    onClick = { NewTransferActivity.start(context, MatomoCategory.ImportFileFromSidebar) },
                 )
             }
 
@@ -251,7 +251,7 @@ private fun AppNavigationDrawer(
             LargeButton(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.contentDescriptionCreateNewTransferButton),
-                onClick = { context.launchActivity(NewTransferActivity::class) },
+                onClick = { NewTransferActivity.start(context, MatomoCategory.ImportFileFromSidebar) },
                 imageVector = AppIcons.Add
             )
         }

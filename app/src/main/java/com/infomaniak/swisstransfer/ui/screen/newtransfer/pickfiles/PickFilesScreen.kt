@@ -75,6 +75,8 @@ import com.infomaniak.core.ui.compose.margin.Margin
 import com.infomaniak.core.ui.compose.preview.PreviewAllWindows
 import com.infomaniak.core.ui.compose.preview.previewparameter.UserListPreviewParameterProvider
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.FileUi
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoName
 import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoScreen
 import com.infomaniak.multiplatform_swisstransfer.database.models.OrganizationAccount
 import com.infomaniak.swisstransfer.R
@@ -144,9 +146,10 @@ fun PickFilesScreen(
         onResult = pickFilesViewModel::importUris,
     )
 
-    fun pickFiles() {
+    fun pickFiles(matomoCategory: MatomoCategory?) {
         try {
             filePickerLauncher.launch(arrayOf("*/*"))
+            matomoCategory?.let { MatomoSwissTransfer.trackEvent(it, MatomoName.AddFromDocumentPicker) }
         } catch (_: ActivityNotFoundException) {
             context.showToast(R.string.startActivityCantHandleAction)
         }
@@ -215,11 +218,10 @@ fun PickFilesScreen(
                 selectedOrganizationId = selectedOrganization?.id,
             )
         },
-        pickFiles = ::pickFiles,
+        pickFiles = { pickFiles(MatomoCategory.ImportFileFromNewTransfer) },
         selectContact = pickFilesViewModel::processContactPickerResultUri,
         exitNewTransfer = { exit() },
         onSendButtonClick = {
-            MatomoSwissTransfer.trackNewTransferDataEvent(pickFilesViewModel.selectedTransferTypeFlow.value.dbValue.matomoName)
             notificationPermissionManager.requestPermissionOrShowRationaleIfNeeded()
             // Notification permission is optional, so we don’t wait for the result
             pickFilesViewModel.send()
@@ -231,9 +233,9 @@ fun PickFilesScreen(
 }
 
 @Composable
-private fun HandleStartupFilePick(openFilePickerEvent: ReceiveChannel<Unit>, pickFiles: () -> Unit) {
+private fun HandleStartupFilePick(openFilePickerEvent: ReceiveChannel<MatomoCategory?>, pickFiles: (MatomoCategory?) -> Unit) {
     LaunchedEffect(pickFiles) {
-        openFilePickerEvent.consumeEach { pickFiles() }
+        openFilePickerEvent.consumeEach { pickFiles(it) }
     }
 }
 

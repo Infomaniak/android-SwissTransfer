@@ -39,8 +39,10 @@ import com.infomaniak.core.inappreview.reviewmanagers.InAppReviewManager
 import com.infomaniak.core.permissionmanager.PermissionType
 import com.infomaniak.core.permissionmanager.rationale.rememberRationalePermissionManagerState
 import com.infomaniak.swisstransfer.ui.components.dialog.permission.ExplainNotificationPermissionDialog
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.swisstransfer.ui.navigation.EXTERNAL_NAVIGATION_KEY
 import com.infomaniak.swisstransfer.ui.navigation.ExternalNavigation
+import com.infomaniak.swisstransfer.ui.navigation.IMPORT_ORIGIN_KEY
 import com.infomaniak.swisstransfer.ui.navigation.NewTransferNavigation
 import com.infomaniak.swisstransfer.ui.navigation.TRANSFER_TYPE_KEY
 import com.infomaniak.swisstransfer.ui.navigation.TRANSFER_URL_KEY
@@ -114,9 +116,14 @@ class NewTransferActivity : ComponentActivity(), AppReviewManageable {
         val openReason: OpenReason = when (intent.action) {
             Intent.ACTION_SEND -> OpenReason.ExternalShareIncoming(getSingleUri(intent))
             Intent.ACTION_SEND_MULTIPLE -> OpenReason.ExternalShareIncoming(getMultipleUris(intent))
-            else -> OpenReason.Other
+            else -> OpenReason.Other(getImportOrigin(intent))
         }
         lifecycleScope.launch { newTransferOpenManager.setOpenReason(openReason) }
+    }
+
+    private fun getImportOrigin(intent: Intent): MatomoCategory? {
+        val value = intent.getStringExtra(IMPORT_ORIGIN_KEY) ?: return null
+        return MatomoCategory.entries.firstOrNull { it.value == value }
     }
 
     private fun getSingleUri(intent: Intent): List<Uri> {
@@ -141,6 +148,12 @@ class NewTransferActivity : ComponentActivity(), AppReviewManageable {
             }
             isTaskRoot -> finishAndRemoveTask()
             else -> finish()
+        }
+    }
+
+    companion object {
+        fun start(context: Context, importOrigin: MatomoCategory) {
+            context.startActivity(Intent(context, NewTransferActivity::class.java).putExtra(IMPORT_ORIGIN_KEY, importOrigin.value))
         }
     }
 

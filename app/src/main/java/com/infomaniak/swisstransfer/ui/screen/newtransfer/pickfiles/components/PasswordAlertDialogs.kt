@@ -146,7 +146,7 @@ fun PasswordOptionAlertDialog(
         ActivatePasswordSwitch(
             isChecked = isPasswordActivated,
             onCheckedChange = {
-                MatomoSwissTransfer.trackSettingsLocalPasswordEvent(MatomoName.TogglePassword)
+                MatomoSwissTransfer.trackSettingsLocalPasswordEvent(MatomoName.TogglePassword, value = if (it) 1f else 0f)
                 isPasswordActivated = it
             },
         )

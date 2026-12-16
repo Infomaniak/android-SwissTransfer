@@ -48,6 +48,8 @@ fun PasswordBottomSheet(
     transferPassword: () -> String?,
     closeBottomSheet: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowPassword: () -> Unit = {},
+    onCopyPassword: () -> Unit = {},
 ) {
 
     val password = transferPassword()
@@ -67,6 +69,7 @@ fun PasswordBottomSheet(
                 title = stringResource(R.string.sharePasswordButton),
                 imageVector = AppIcons.DocumentOnDocument,
                 onClick = {
+                    onCopyPassword()
                     context.copyText(
                         text = password,
                         showSnackbar = { scope.launch { snackbarHostState.showSnackbar(it) } },
@@ -93,6 +96,7 @@ fun PasswordBottomSheet(
             initialValue = password,
             isPassword = true,
             isReadOnly = true,
+            onPasswordVisibilityToggle = onShowPassword,
         )
     }
 }

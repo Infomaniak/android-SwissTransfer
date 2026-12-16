@@ -331,6 +331,8 @@ private fun TransferDetailsScreen(
             isVisible = { showPasswordBottomSheet },
             transferPassword = { getTransfer().password },
             closeBottomSheet = { showPasswordBottomSheet = false },
+            onShowPassword = { MatomoSwissTransfer.trackTransferEvent(direction, MatomoName.ShowPassword) },
+            onCopyPassword = { MatomoSwissTransfer.trackTransferEvent(direction, MatomoName.CopyPassword) },
         )
     }
 }
@@ -459,7 +461,6 @@ private fun TransferDetailsScreenBottomBar(
                             icon = AppIcons.LockedTextField,
                             labelResId = R.string.settingsOptionPassword,
                             onClick = {
-                                MatomoSwissTransfer.trackSentTransferEvent(MatomoName.ShowPassword)
                                 callbacks.showPasswordBottomSheet()
                             },
                             modifier = buttonsModifier,

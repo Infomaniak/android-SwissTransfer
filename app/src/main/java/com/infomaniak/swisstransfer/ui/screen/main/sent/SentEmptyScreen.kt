@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.infomaniak.core.ui.compose.margin.Margin
 import com.infomaniak.core.ui.compose.preview.PreviewAllWindows
+import com.infomaniak.multiplatform_swisstransfer.common.matomo.MatomoCategory
 import com.infomaniak.swisstransfer.R
 import com.infomaniak.swisstransfer.ui.components.NewTransferFab
 import com.infomaniak.swisstransfer.ui.components.NewTransferFabType
@@ -84,6 +85,7 @@ fun SentEmptyScreen(modifier: Modifier = Modifier) {
                         top.linkTo(parent.top, Margin.Large)
                     },
                 newTransferFabType = NewTransferFabType.EMPTY_STATE,
+                matomoCategory = MatomoCategory.ImportFileFromSent,
             )
         }
     }
