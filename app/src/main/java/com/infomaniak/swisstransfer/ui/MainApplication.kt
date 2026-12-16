@@ -46,7 +46,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
@@ -98,14 +97,15 @@ class MainApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
 
-        configureSentry()
-
         userDataCleanableList = listOf<AssociatedUserDataCleanable>(DeviceInfoUpdateManager)
 
         notificationUtils.initNotificationsChannel()
 
         globalCoroutineScope.launch {
-            launch { accountUtils.activate() }
+            launch {
+                configureSentry() // Must run before activate(): Sentry ignores the user it sets while not started yet
+                accountUtils.activate()
+            }
 
             launch(ioDispatcher) {
                 transferManager.getAllTransfers().collectLatest(thumbnailsLocalStorage::cleanExpiredThumbnails)
@@ -145,7 +145,7 @@ class MainApplication : Application(), Configuration.Provider {
 
         context(context: BackupAgent)
         fun configureSentry() {
-            context.configureSentry()
+            applicationScope.launch { context.configureSentry() }
         }
 
         /**
@@ -155,12 +155,13 @@ class MainApplication : Application(), Configuration.Provider {
          * - The exception was a NetworkException or a [CancellationException] or a [KmpNetworkException],
          *   and we don't want to send them to Sentry
          */
-        private fun Context.configureSentry() {
+        private suspend fun Context.configureSentry() {
+            // Starts Sentry once the stored choice is read, as its session tracking only reads that choice when it starts
             val isSentryEnabled: StateFlow<Boolean> = dataManagementDataStore.data
                 .map { prefs ->
                     prefs[IsSentryAuthorized.dataStoreKey] ?: DataManagementPreferencesDefaults.IsSentryAuthorizedDefault
                 }
-                .stateIn(applicationScope, SharingStarted.Eagerly, initialValue = false)
+                .stateIn(applicationScope)
 
             configureSentry(
                 isDebug = BuildConfig.DEBUG,
