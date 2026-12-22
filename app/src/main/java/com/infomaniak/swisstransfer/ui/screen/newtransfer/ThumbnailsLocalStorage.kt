@@ -23,6 +23,7 @@ import android.os.Build.VERSION.SDK_INT
 import androidx.core.net.toUri
 import com.infomaniak.core.filetypes.FileType
 import com.infomaniak.core.filetypes.FileType.Companion.guessFromFileName
+import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.core.thumbnails.ThumbnailsUtils.getLocalThumbnail
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
 import com.infomaniak.swisstransfer.di.IoDispatcher
@@ -65,13 +66,21 @@ class ThumbnailsLocalStorage @Inject constructor(
     //endregion
 
     //region Get
-    fun getThumbnailsFolderFor(transferUuid: String) = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").toUri()
+    fun getThumbnailsFolderFor(transferUuid: String): Uri {
+        return (resolveTransferThumbnailsFolder(transferUuid) ?: thumbnailsFolder).toUri()
+    }
 
-    private suspend fun getOrCreateThumbnailsFolder(transferUuid: String): File {
-        return filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").apply {
+    private suspend fun getOrCreateThumbnailsFolder(transferUuid: String): File? {
+        return resolveTransferThumbnailsFolder(transferUuid)?.apply {
             withContext(ioDispatcher) {
                 if (!exists()) mkdirs()
             }
+        }
+    }
+
+    private fun resolveTransferThumbnailsFolder(transferUuid: String): File? {
+        return resolveContainedChild(baseDir = thumbnailsFolder, segment = transferUuid).also {
+            if (it == null) SentryLog.e(TAG, "Rejected an unsafe transfer thumbnails folder name.")
         }
     }
 
@@ -85,7 +94,7 @@ class ThumbnailsLocalStorage @Inject constructor(
     //region Rename
 
     suspend fun renameOngoingThumbnailsFolderWith(transferUuid: String) {
-        val newFolder = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid")
+        val newFolder = resolveTransferThumbnailsFolder(transferUuid) ?: return
 
         withContext(ioDispatcher) {
             ongoingThumbnailsFolder.renameTo(newFolder)
@@ -95,9 +104,13 @@ class ThumbnailsLocalStorage @Inject constructor(
 
     //region Copy
     suspend fun generateThumbnailFor(transferUuid: String? = null, fileUri: Uri, fileName: String, extension: String) {
-        val fileToCreate = transferUuid?.let {
-            getOrCreateThumbnailsFolder(it).resolve(fileName)
-        } ?: getOrCreateOngoingThumbnailsFolder().resolve(fileName)
+        val targetFolder = transferUuid?.let { getOrCreateThumbnailsFolder(it) } ?: getOrCreateOngoingThumbnailsFolder()
+        val fileToCreate = targetFolder?.let { resolveContainedChild(baseDir = it, segment = fileName) }
+
+        if (targetFolder == null || fileToCreate == null) {
+            SentryLog.e(TAG, "Skipped thumbnail generation because the folder or file name was unsafe.")
+            return
+        }
 
         withContext(ioDispatcher) {
             val isVideo = guessFromFileName(extension) == FileType.VIDEO
@@ -117,7 +130,17 @@ class ThumbnailsLocalStorage @Inject constructor(
     //endregion
 
     companion object {
+        private val TAG = ThumbnailsLocalStorage::class.java.simpleName
         private const val THUMBNAILS_FOLDER = "thumbnails"
         private const val THUMBNAILS_ONGOING_TRANSFER_FOLDER = "ongoing_transfer"
     }
+}
+
+/**
+ * Resolves [segment] as a direct child of [baseDir], or returns null when it could escape it (traversal or separators).
+ */
+internal fun resolveContainedChild(baseDir: File, segment: String): File? {
+    if (segment.isBlank() || segment == "." || segment == ".." || '/' in segment || '\\' in segment) return null
+    val child = baseDir.resolve(segment)
+    return child.takeIf { it.canonicalFile.parentFile == baseDir.canonicalFile }
 }
