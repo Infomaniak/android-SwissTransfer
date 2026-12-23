@@ -51,7 +51,15 @@ class DeleteTransferUseCase @Inject constructor(
 
     private suspend fun delete(transferUuid: String) {
         runCatching {
-            transferManager.deleteTransfer(transferUuid)
+            val organizationAccountId = transferManager.getTransferByUUID(transferUuid)?.organizationAccountId
+            if (organizationAccountId == null) {
+                SentryLog.wtf(TAG, "The transfer's organizationAccountId is missing, cannot delete it")
+                return
+            }
+            transferManager.deleteTransfer(
+                transferId = transferUuid,
+                organizationAccountId = organizationAccountId,
+            )
         }.cancellable().onFailure {
             SentryLog.e(TAG, "Failure for deleteTransfer", it)
         }

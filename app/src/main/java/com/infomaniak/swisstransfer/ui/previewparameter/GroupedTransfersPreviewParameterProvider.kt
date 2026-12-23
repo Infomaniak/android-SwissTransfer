@@ -47,7 +47,6 @@ val transfersPreviewData = listOf(
         message = "3ème transfert. RAS.",
         password = "my password",
         files = filesPreviewData,
-        apiSource = TransferUi.ApiSource.V1,
     ),
     TransferUi(
         uuid = UUID.randomUUID().toString(),
@@ -61,7 +60,6 @@ val transfersPreviewData = listOf(
         message = null,
         password = "my password",
         files = filesPreviewData,
-        apiSource = TransferUi.ApiSource.V1,
     ),
     TransferUi(
         uuid = UUID.randomUUID().toString(),
@@ -75,7 +73,6 @@ val transfersPreviewData = listOf(
         message = null,
         password = null,
         files = filesPreviewData,
-        apiSource = TransferUi.ApiSource.V2,
     ),
     TransferUi(
         uuid = UUID.randomUUID().toString(),
@@ -89,6 +86,5 @@ val transfersPreviewData = listOf(
         message = "Coucou c'est moi le message de description du transfert.",
         password = "password",
         files = filesPreviewData,
-        apiSource = TransferUi.ApiSource.V2,
     ),
 )
