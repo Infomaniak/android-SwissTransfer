@@ -19,9 +19,7 @@ package com.infomaniak.swisstransfer.ui.utils
 
 import androidx.activity.ComponentActivity
 
-// The transfer id must be a single URL-safe segment: it is URI-decoded by navigation and interpolated raw into API
-// URLs, so percent-encoded separators (%2F, %3F) and extra segments must be rejected before any decoding.
-internal val TRANSFER_DEEPLINK_REGEX = "^https://[^/?#]+/dl?/([A-Za-z0-9_-]+)(?:\\?delete=([^&#\\s]+))?$".toRegex()
+private val TRANSFER_DEEPLINK_REGEX = "https://.+/dl?/([^?]+)(?:\\?delete=(.+))?".toRegex()
 
 fun ComponentActivity.hasValidTransferDeeplink(): Boolean {
     val deeplink = intent?.data?.toString()

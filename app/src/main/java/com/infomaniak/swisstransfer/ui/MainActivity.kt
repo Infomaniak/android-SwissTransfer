@@ -61,7 +61,6 @@ import com.infomaniak.swisstransfer.ui.screen.main.settings.MyAccountViewModel
 import com.infomaniak.swisstransfer.ui.screen.main.transfers.components.DeleteTransferDialog
 import com.infomaniak.swisstransfer.ui.theme.SwissTransferTheme
 import com.infomaniak.swisstransfer.ui.utils.AccountUtils
-import com.infomaniak.swisstransfer.ui.utils.hasValidTransferDeeplink
 import com.infomaniak.swisstransfer.ui.utils.isDarkTheme
 import com.infomaniak.swisstransfer.ui.utils.wrapWithLocaleFallback
 import dagger.hilt.android.AndroidEntryPoint
@@ -114,21 +113,17 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
                     intent.setData(null)
                 }
                 is DeepLinkType.OpenTransfer -> {
-                    if (hasValidTransferDeeplink()) {
-                        val isApiV2 = ApiUrlMatcher.isV2Url(deeplinkUrl)
-                        deeplinkTransferDirection = deeplinkViewModel.getDeeplinkTransferDirection(
-                            transferIdOrLinkId = deepLinkTypeFromURL.uuid,
-                            isApiV2 = isApiV2,
-                        ) ?: TransferDirection.RECEIVED
-                        val idType = if (isApiV2) LINK_ID_TYPE else TRANSFER_ID_TYPE
-                        if (deeplinkTransferDirection == TransferDirection.SENT) {
-                            // Modify the intent to avoid conflict between the `Sent` and `Received` deeplinks
-                            intent.setData(("$deeplinkUrl/$idType$SENT_DEEPLINK_SUFFIX").toUri())
-                        } else if (deeplinkTransferDirection == TransferDirection.RECEIVED) {
-                            intent.setData(("$deeplinkUrl/$idType").toUri())
-                        }
-                    } else {
-                        intent.setData(null)
+                    val isApiV2 = ApiUrlMatcher.isV2Url(deeplinkUrl)
+                    deeplinkTransferDirection = deeplinkViewModel.getDeeplinkTransferDirection(
+                        transferIdOrLinkId = deepLinkTypeFromURL.uuid,
+                        isApiV2 = isApiV2,
+                    ) ?: TransferDirection.RECEIVED
+                    val idType = if (isApiV2) LINK_ID_TYPE else TRANSFER_ID_TYPE
+                    if (deeplinkTransferDirection == TransferDirection.SENT) {
+                        // Modify the intent to avoid conflict between the `Sent` and `Received` deeplinks
+                        intent.setData(("$deeplinkUrl/$idType$SENT_DEEPLINK_SUFFIX").toUri())
+                    } else if (deeplinkTransferDirection == TransferDirection.RECEIVED) {
+                        intent.setData(("$deeplinkUrl/$idType").toUri())
                     }
                 }
                 else -> Unit
