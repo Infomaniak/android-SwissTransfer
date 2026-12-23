@@ -159,7 +159,6 @@ class TransferSectionGroupingTest {
                 message = "",
                 password = "",
                 files = emptyList(),
-                apiSource = TransferUi.ApiSource.V1
             )
         }
 

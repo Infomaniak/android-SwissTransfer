@@ -19,7 +19,6 @@
 
 package com.infomaniak.swisstransfer.ui.screen.main.transferdetails
 
-import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.net.Uri
 import androidx.lifecycle.Lifecycle
@@ -68,8 +67,6 @@ import splitties.coroutines.repeatWhileActive
 import splitties.experimental.ExperimentalSplittiesApi
 import splitties.systemservices.downloadManager
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 
 private const val HANDLED_ABOVE = "FileSelection should never reach this branch as it's handled separately"
@@ -422,13 +419,6 @@ suspend fun downloadSelectedFiles(
     }
 }
 
-@SuppressLint("SimpleDateFormat")
-private val dateFormatWithSeconds = SimpleDateFormat("yyyy-MM-dd_HHmmss")
-
-private fun currentDateTimeWithSecondsString(): String {
-    return dateFormatWithSeconds.format(Date())
-}
-
 private suspend fun buildDownloadRequest(
     transfer: TransferUi,
     targetFile: FileUi?,
@@ -444,20 +434,15 @@ private suspend fun buildDownloadRequest(
 
     when {
         targetFile != null -> {
-            url = apiUrlCreator.downloadFileUrl(transfer, targetFile.uid) ?: return null
+            url = apiUrlCreator.downloadFileUrl(transfer, targetFile.uid)
             val fileName = DownloadManagerUtils.withoutProblematicCharacters(targetFile.fileName)
             name = "SwissTransfer/$fileName${if (targetFile.isFolder) ".zip" else ""}"
-        }
-        transfer.apiSource == TransferUi.ApiSource.V1 -> {
-            url = apiUrlCreator.downloadFilesUrl(transfer.uuid) ?: return null
-            val fileName = currentDateTimeWithSecondsString()
-            name = "SwissTransfer/$fileName.zip"
         }
         else -> return null
     }
 
     val extraHeaders = buildSet {
-        if (transfer.apiSource == TransferUi.ApiSource.V2) {
+        if (transfer.isV2()) {
             val password = transfer.password ?: return@buildSet
             add("Transfer-Password" to password)
         }

@@ -108,6 +108,7 @@ fun TransferUi.getWholeDate(): String {
     )
 }
 
-fun TransferUi.isV1(): Boolean = apiSource == TransferUi.ApiSource.V1
+// API v1 support was dropped in multiplatform-SwissTransfer 13.x: all transfers are now v2.
+fun TransferUi.isV1(): Boolean = false
 
-fun TransferUi.isV2(): Boolean = apiSource == TransferUi.ApiSource.V2
+fun TransferUi.isV2(): Boolean = true

@@ -50,10 +50,12 @@ class DeleteTransferUseCase @Inject constructor(
     }
 
     private suspend fun delete(transferUuid: String) {
+        // Only the local record is removed for now: backend deletion for signed-in users
+        // needs UI rework and will be handled in a follow-up PR.
         runCatching {
-            transferManager.deleteTransfer(transferUuid)
+            transferManager.deleteTransferLocally(transferId = transferUuid)
         }.cancellable().onFailure {
-            SentryLog.e(TAG, "Failure for deleteTransfer", it)
+            SentryLog.e(TAG, "Failure for deleteTransferLocally", it)
         }
     }
 

@@ -190,15 +190,13 @@ class TransferDetailsViewModel @Inject constructor(
 
     fun getTransferUrl(transferUi: TransferUi): String {
         val linkId = transferUi.linkId
-        return when (transferUi.apiSource) {
-            TransferUi.ApiSource.V1 -> sharedApiUrlCreator.shareTransferUrl(transferUi.uuid)
-            TransferUi.ApiSource.V2 if linkId != null -> sharedApiUrlCreator.shareTransferV2Url(linkId)
-            else -> {
-                SentryLog.wtf(TAG, "The transfer is missing a linkId") { scope ->
-                    scope.extras["transferUuid"] = transferUi.uuid
-                }
-                ""
+        return if (linkId != null) {
+            sharedApiUrlCreator.shareTransferV2Url(linkId)
+        } else {
+            SentryLog.wtf(TAG, "The transfer is missing a linkId") { scope ->
+                scope.extras["transferUuid"] = transferUi.uuid
             }
+            ""
         }
     }
 
@@ -229,7 +227,8 @@ class TransferDetailsViewModel @Inject constructor(
         return runCatching {
             val transferId = when (transferIdType) {
                 is LinkId -> transferManager.addTransferByLinkIdApiV2(linkId = transferIdType.value, password = password)
-                is TransferId -> transferManager.addTransferByLinkUUIDApiV1(transferUuid = transferIdType.value, password)
+                // API v1 was dropped in multiplatform-SwissTransfer 13.x: legacy v1 transfer ids can no longer be fetched.
+                is TransferId -> throw NotFoundFetchTransferException(requestContextId = transferIdType.value)
             }
 
             _isWrongDeeplinkPassword.emit(false)
@@ -268,15 +267,6 @@ class TransferDetailsViewModel @Inject constructor(
         TransferStatus.WAIT_VIRUS_CHECK -> WaitVirusCheck
         TransferStatus.VIRUS_DETECTED -> VirusDetected(isInLocal)
         null -> Deleted(isInLocal)
-    }
-
-    private suspend fun TransferManager.addTransferByLinkUUIDApiV1(transferUuid: String, password: String): String {
-        addTransferByLinkUUID(
-            linkUUID = transferUuid,
-            password = password,
-            transferDirection = TransferDirection.RECEIVED,
-        )
-        return transferUuid
     }
 
     sealed interface TransferDetailsUiState {

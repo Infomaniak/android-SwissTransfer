@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
         }
 
         lifecycleScope.launch {
-            lifecycle.repeatOnLifecycle(State.STARTED) { transferManager.tryUpdatingAllTransfers() }
+            lifecycle.repeatOnLifecycle(State.STARTED) { transferManager.fetchWaitingTransfers() }
         }
 
         lifecycleScope.launch {
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
                 is DeepLinkType.OpenTransfer -> {
                     val isApiV2 = ApiUrlMatcher.isV2Url(deeplinkUrl)
                     deeplinkTransferDirection = deeplinkViewModel.getDeeplinkTransferDirection(
-                        transferIdOrLinkId = deepLinkTypeFromURL.uuid,
+                        transferIdOrLinkId = deepLinkTypeFromURL.linkId,
                         isApiV2 = isApiV2,
                     ) ?: TransferDirection.RECEIVED
                     val idType = if (isApiV2) LINK_ID_TYPE else TRANSFER_ID_TYPE
@@ -205,9 +205,9 @@ class MainActivity : ComponentActivity(), AppReviewManageable, AppUpdateManageab
                 onConfirmation = {
                     lifecycleScope.launch {
                         if (deepLinkTypeFromURL is DeepLinkType.DeleteTransfer)
-                            transferManager.deleteTransfer(
-                                deepLinkTypeFromURL.uuid,
-                                deepLinkTypeFromURL.token,
+                            transferManager.deleteGuestTransfer(
+                                transferId = deepLinkTypeFromURL.transferId,
+                                signature = deepLinkTypeFromURL.signature,
                             )
                     }
                     dismissDeleteDialog()
