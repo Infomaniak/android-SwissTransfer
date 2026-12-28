@@ -23,6 +23,7 @@ import android.os.Build.VERSION.SDK_INT
 import androidx.core.net.toUri
 import com.infomaniak.core.filetypes.FileType
 import com.infomaniak.core.filetypes.FileType.Companion.guessFromFileName
+import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.core.thumbnails.ThumbnailsUtils.getLocalThumbnail
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
 import com.infomaniak.swisstransfer.di.IoDispatcher
@@ -32,6 +33,7 @@ import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -69,13 +71,21 @@ class ThumbnailsLocalStorageImpl @Inject constructor(
     //endregion
 
     //region Get
-    override fun getThumbnailsFolderFor(transferUuid: String) = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").toUri()
+    override suspend fun getThumbnailsFolderFor(transferUuid: String): Uri? {
+        return resolveTransferThumbnailsFolder(transferUuid)?.toUri()
+    }
 
-    private suspend fun getOrCreateThumbnailsFolder(transferUuid: String): File {
-        return filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").apply {
+    private suspend fun getOrCreateThumbnailsFolder(transferUuid: String): File? {
+        return resolveTransferThumbnailsFolder(transferUuid)?.apply {
             withContext(ioDispatcher) {
                 if (!exists()) mkdirs()
             }
+        }
+    }
+
+    private suspend fun resolveTransferThumbnailsFolder(transferUuid: String): File? = withContext(ioDispatcher) {
+        resolveContainedChild(baseDir = thumbnailsFolder, segment = transferUuid).also {
+            if (it == null) SentryLog.e(TAG, "Rejected an unsafe transfer thumbnails folder name.")
         }
     }
 
@@ -88,7 +98,7 @@ class ThumbnailsLocalStorageImpl @Inject constructor(
 
     //region Rename
     override suspend fun renameOngoingThumbnailsFolderWith(transferUuid: String) {
-        val newFolder = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid")
+        val newFolder = resolveTransferThumbnailsFolder(transferUuid) ?: return
 
         withContext(ioDispatcher) {
             ongoingThumbnailsFolder.renameTo(newFolder)
@@ -98,9 +108,21 @@ class ThumbnailsLocalStorageImpl @Inject constructor(
 
     //region Copy
     override suspend fun generateThumbnailFor(transferUuid: String?, fileUri: Uri, fileName: String, extension: String) {
-        val fileToCreate = transferUuid?.let {
-            getOrCreateThumbnailsFolder(it).resolve(fileName)
-        } ?: getOrCreateOngoingThumbnailsFolder().resolve(fileName)
+        val targetFolder = if (transferUuid == null) {
+            getOrCreateOngoingThumbnailsFolder()
+        } else {
+            getOrCreateThumbnailsFolder(transferUuid)
+        }
+        val fileToCreate = targetFolder?.let { folder ->
+            withContext(ioDispatcher) {
+                resolveContainedChild(baseDir = folder, segment = fileName)
+            }
+        }
+
+        if (targetFolder == null || fileToCreate == null) {
+            SentryLog.e(TAG, "Skipped thumbnail generation because the folder or file name was unsafe.")
+            return
+        }
 
         withContext(ioDispatcher) {
             val isVideo = guessFromFileName(extension) == FileType.VIDEO
@@ -120,7 +142,21 @@ class ThumbnailsLocalStorageImpl @Inject constructor(
     //endregion
 
     companion object {
+        private val TAG = ThumbnailsLocalStorageImpl::class.java.simpleName
         private const val THUMBNAILS_FOLDER = "thumbnails"
         private const val THUMBNAILS_ONGOING_TRANSFER_FOLDER = "ongoing_transfer"
+    }
+}
+
+/**
+ * Resolves [segment] as a direct child of [baseDir], or returns null when it could escape it or cannot be resolved.
+ */
+internal fun resolveContainedChild(baseDir: File, segment: String): File? {
+    if (segment.isBlank() || segment == "." || segment == ".." || '/' in segment || '\\' in segment) return null
+    return try {
+        val child = baseDir.resolve(segment)
+        child.takeIf { it.canonicalFile.parentFile == baseDir.canonicalFile }
+    } catch (_: IOException) {
+        null
     }
 }

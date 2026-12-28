@@ -28,7 +28,7 @@ interface ThumbnailsLocalStorage {
 
     suspend fun removeThumbnailForOngoingTransfer(fileName: String)
 
-    fun getThumbnailsFolderFor(transferUuid: String): Uri
+    suspend fun getThumbnailsFolderFor(transferUuid: String): Uri?
 
     suspend fun renameOngoingThumbnailsFolderWith(transferUuid: String)
 
