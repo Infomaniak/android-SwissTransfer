@@ -33,6 +33,14 @@ import com.infomaniak.multiplatform_swisstransfer.managers.AccountManager
 import com.infomaniak.multiplatform_swisstransfer.managers.TransferManager
 import com.infomaniak.multiplatform_swisstransfer.managers.UploadV2Manager
 import com.infomaniak.multiplatform_swisstransfer.network.exceptions.NetworkException
+import com.infomaniak.multiplatform_swisstransfer.network.models.upload.request.v2.ChunkEtag
+import com.infomaniak.multiplatform_swisstransfer.upload.ChunkedUploadBackend
+import com.infomaniak.multiplatform_swisstransfer.upload.FileChunkSizeManager
+import com.infomaniak.multiplatform_swisstransfer.upload.FileUploadSource
+import com.infomaniak.multiplatform_swisstransfer.upload.TransferUploadResult
+import com.infomaniak.multiplatform_swisstransfer.upload.TransferUploaderV2
+import com.infomaniak.multiplatform_swisstransfer.upload.UploadLogLevel
+import com.infomaniak.multiplatform_swisstransfer.upload.UploadLogger
 import com.infomaniak.multiplatform_swisstransfer.utils.FileUtils
 import com.infomaniak.swisstransfer.ui.screen.newtransfer.PickedFile
 import com.infomaniak.swisstransfer.ui.screen.newtransfer.ThumbnailsLocalStorage
@@ -41,7 +49,7 @@ import com.infomaniak.swisstransfer.upload.UploadForegroundService.Companion.rem
 import com.infomaniak.swisstransfer.upload.UploadForegroundService.Companion.uploadStateFlow
 import com.infomaniak.swisstransfer.upload.UploadState.Ongoing.Uploading.Status
 import com.infomaniak.swisstransfer.upload.UploadState.Retry
-import com.infomaniak.swisstransfer.workers.FileChunkSizeManager
+import io.ktor.http.content.OutgoingContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,6 +73,7 @@ import kotlinx.coroutines.yield
 import splitties.coroutines.raceOf
 import splitties.coroutines.repeatWhileActive
 import splitties.experimental.ExperimentalSplittiesApi
+import splitties.init.appCtx
 import javax.inject.Inject
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -161,26 +170,51 @@ class UploadSessionManager @Inject constructor(
             return
         }
 
-        val uploadResult: TransferUploader.UploadResult? = tryCompletingUnlessCancelled(
+        val uploadResult: TransferUploadResult? = tryCompletingUnlessCancelled(
             waitForCancellationSignal = { cancelTransferSignals.receive() },
             valueIfCancelled = null
         ) {
-            val uploader: TransferUploader = TransferUploaderV2(
-                startRequest = startRequest,
-                uploadManager = uploadManager,
-                transferManager = transferManager,
-                fileChunkSizeManager = fileChunkSizeManager,
+            val contentResolver = appCtx.contentResolver
+            val uploader = TransferUploaderV2(
+                files = startRequest.files.map { pickedFile ->
+                    FileUploadSource(
+                        size = pickedFile.size,
+                        openChunkContent = { offset, length -> pickedFile.uri.toOutgoingContent(offset, length) },
+                    )
+                },
+                uploadBackend = uploadManager.asChunkedUploadBackend(),
                 transfer = destination,
-                thumbnailsLocalStorage = thumbnailsLocalStorage,
+                organizationAccountId = startRequest.params.organizationAccountId,
+                fileChunkSizeManager = fileChunkSizeManager,
+                beforeFileUpload = { fileIndex, fileId ->
+                    val pickedFile = startRequest.files[fileIndex]
+                    generateThumbnailIfNeeded(
+                        fileUri = pickedFile.uri,
+                        fileName = fileId,
+                        pickedFileName = pickedFile.name,
+                        thumbnailSaved = false,
+                        thumbnailsLocalStorage = thumbnailsLocalStorage,
+                        contentResolver = contentResolver,
+                        onThumbnailGenerated = {},
+                    )
+                },
+                logger = uploadLogger,
             )
             uploader.getUuidFromUploadWithRetries(
+                info = startRequest.info,
                 uploadState = uploadState,
                 shouldRetry = ::shouldRetry,
-            )
+            )?.also { result ->
+                thumbnailsLocalStorage.renameOngoingThumbnailsFolderWith(result.transferId)
+                transferManager.updateTransferFilesThumbnails(
+                    transferUUID = result.transferId,
+                    thumbnailRootPath = thumbnailsLocalStorage.getThumbnailsFolderFor(result.transferId).toString(),
+                )
+            }
         }
 
         currentState = if (uploadResult != null) {
-            val url = sharedApiUrlCreator.shareTransferV2Url(linkUUID = uploadResult.linkId!!)
+            val url = sharedApiUrlCreator.shareTransferV2Url(linkUUID = uploadResult.linkId)
             val transferType = startRequest.info.type
 
             removeAllFiles()
@@ -217,10 +251,11 @@ class UploadSessionManager @Inject constructor(
     /**
      * @return The uuid of the transfer if it completed successfully, null otherwise
      */
-    private suspend fun TransferUploader.getUuidFromUploadWithRetries(
+    private suspend fun TransferUploaderV2.getUuidFromUploadWithRetries(
+        info: UploadState.Ongoing.TransferInfo,
         uploadState: MutableStateFlow<UploadState?>,
         shouldRetry: suspend () -> Boolean,
-    ): TransferUploader.UploadResult? {
+    ): TransferUploadResult? {
         repeatWhileActive retryLoop@{
             var currentState by uploadState::value
 
@@ -234,15 +269,21 @@ class UploadSessionManager @Inject constructor(
                     },
                 ) {
                     withPartialWakeLock(appName = "SwissTransfer", tagSuffix = "upload") {
-                        uploadRemainderOrThrow(updateState = { currentState = it })
+                        uploadRemainderOrThrow { uploadedBytes ->
+                            currentState = UploadState.Ongoing.Uploading(
+                                uploadedBytes = uploadedBytes,
+                                status = Status.InProgress,
+                                info = info,
+                            )
+                        }
                     }
                 }
             }.cancellable().onFailure { throwable ->
                 currentState = when (throwable) {
-                    is NetworkException -> Retry.NetworkIssue(startRequest.info)
+                    is NetworkException -> Retry.NetworkIssue(info)
                     else -> {
                         SentryLog.e(TAG, "Upload FAILURE", throwable)
-                        Retry.OtherIssue(startRequest.info, throwable)
+                        Retry.OtherIssue(info, throwable)
                     }
                 }
 
@@ -310,16 +351,39 @@ class UploadSessionManager @Inject constructor(
         )
 }
 
-private const val EXPECTED_CHUNK_SIZE = 50L * 1_024 * 1_024 // 50 MB
-private const val MAX_CHUNK_COUNT = (FileUtils.MAX_FILES_SIZE / EXPECTED_CHUNK_SIZE).toInt()
-
 private const val TAG = "UploadSessionManager"
+private const val UPLOADER_TAG = "TransferUploaderV2"
 
-private val fileChunkSizeManager = FileChunkSizeManager(
-    chunkMinSize = EXPECTED_CHUNK_SIZE,
-    chunkMaxSize = EXPECTED_CHUNK_SIZE,
-    maxChunkCount = MAX_CHUNK_COUNT,
-)
+private val fileChunkSizeManager = FileChunkSizeManager.v2Default()
+
+private val uploadLogger = UploadLogger { level, message, throwable ->
+    when (level) {
+        UploadLogLevel.DEBUG -> SentryLog.d(UPLOADER_TAG, message)
+        UploadLogLevel.INFO -> SentryLog.i(UPLOADER_TAG, message)
+        UploadLogLevel.WARN -> SentryLog.w(UPLOADER_TAG, message, throwable)
+    }
+}
+
+private fun UploadV2Manager.asChunkedUploadBackend(): ChunkedUploadBackend = object : ChunkedUploadBackend {
+    override suspend fun uploadFileChunk(
+        transferId: String,
+        fileId: String,
+        chunkIndex: Int,
+        data: OutgoingContent.WriteChannelContent,
+        onUpload: suspend (bytesSentTotal: Long, chunkSize: Long) -> Unit,
+    ): String = this@asChunkedUploadBackend.uploadFileChunk(transferId, fileId, chunkIndex, data, onUpload)
+
+    override suspend fun finalizeFileUploadedInChunks(
+        transferId: String,
+        fileId: String,
+        etags: List<ChunkEtag>,
+    ) = this@asChunkedUploadBackend.finalizeFileUploadedInChunks(transferId, fileId, etags)
+
+    override suspend fun finalizeTransferAndGetLinkUuid(
+        transferId: String,
+        organizationAccountId: Long?,
+    ): String = this@asChunkedUploadBackend.finalizeTransferAndGetLinkUuid(transferId, organizationAccountId)
+}
 
 private suspend fun StartUploadRequest.withExactSizes(
     progressObserver: FilesCheckProgressObserver

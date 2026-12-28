@@ -36,9 +36,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ThumbnailsLocalStorage @Inject constructor(
+class ThumbnailsLocalStorageImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-) {
+) : ThumbnailsLocalStorage {
 
     private val filesDir = appCtx.filesDir
     private val thumbnailsFolder by lazy { filesDir.resolve(THUMBNAILS_FOLDER) }
@@ -46,26 +46,30 @@ class ThumbnailsLocalStorage @Inject constructor(
         filesDir.resolve("$THUMBNAILS_FOLDER/$THUMBNAILS_ONGOING_TRANSFER_FOLDER")
     }
 
-    //region Delete 
-    suspend fun removeOngoingThumbnailsFolder() = ioDispatcher {
+    //region Delete
+    override suspend fun removeOngoingThumbnailsFolder() = ioDispatcher {
         if (ongoingThumbnailsFolder.exists()) runCatching { ongoingThumbnailsFolder.deleteRecursively() }
     }
 
-    suspend fun cleanExpiredThumbnails(transfers: List<TransferUi>) = withContext(ioDispatcher) {
-        thumbnailsFolder.listFiles()?.forEach { transferFolder ->
-            if (transferFolder.name != THUMBNAILS_ONGOING_TRANSFER_FOLDER && transfers.none { it.uuid == transferFolder.name }) {
-                transferFolder.deleteRecursively()
+    override suspend fun cleanExpiredThumbnails(transfers: List<TransferUi>) {
+        withContext(ioDispatcher) {
+            thumbnailsFolder.listFiles()?.forEach { transferFolder ->
+                if (transferFolder.name != THUMBNAILS_ONGOING_TRANSFER_FOLDER && transfers.none { it.uuid == transferFolder.name }) {
+                    transferFolder.deleteRecursively()
+                }
             }
         }
     }
 
-    suspend fun removeThumbnailForOngoingTransfer(fileName: String) = ioDispatcher {
-        ongoingThumbnailsFolder.listFiles()?.find { fileName.contains(it.name) }?.delete()
+    override suspend fun removeThumbnailForOngoingTransfer(fileName: String) {
+        ioDispatcher {
+            ongoingThumbnailsFolder.listFiles()?.find { fileName.contains(it.name) }?.delete()
+        }
     }
     //endregion
 
     //region Get
-    fun getThumbnailsFolderFor(transferUuid: String) = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").toUri()
+    override fun getThumbnailsFolderFor(transferUuid: String) = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").toUri()
 
     private suspend fun getOrCreateThumbnailsFolder(transferUuid: String): File {
         return filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid").apply {
@@ -83,8 +87,7 @@ class ThumbnailsLocalStorage @Inject constructor(
     //endregion
 
     //region Rename
-
-    suspend fun renameOngoingThumbnailsFolderWith(transferUuid: String) {
+    override suspend fun renameOngoingThumbnailsFolderWith(transferUuid: String) {
         val newFolder = filesDir.resolve("$THUMBNAILS_FOLDER/$transferUuid")
 
         withContext(ioDispatcher) {
@@ -94,7 +97,7 @@ class ThumbnailsLocalStorage @Inject constructor(
     //endregion
 
     //region Copy
-    suspend fun generateThumbnailFor(transferUuid: String? = null, fileUri: Uri, fileName: String, extension: String) {
+    override suspend fun generateThumbnailFor(transferUuid: String?, fileUri: Uri, fileName: String, extension: String) {
         val fileToCreate = transferUuid?.let {
             getOrCreateThumbnailsFolder(it).resolve(fileName)
         } ?: getOrCreateOngoingThumbnailsFolder().resolve(fileName)
