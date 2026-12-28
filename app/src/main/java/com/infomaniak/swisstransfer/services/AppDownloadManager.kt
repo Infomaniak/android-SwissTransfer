@@ -27,7 +27,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.infomaniak.core.network.networking.DefaultHttpClientProvider
-import com.infomaniak.core.sentry.SentryLog
 import com.infomaniak.multiplatform_swisstransfer.SharedApiUrlCreator
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.FileUi
 import com.infomaniak.multiplatform_swisstransfer.common.interfaces.ui.TransferUi
@@ -40,11 +39,10 @@ import io.ktor.client.request.accept
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,16 +95,12 @@ class AppDownloadManager @Inject constructor(
 
         suspend fun nextFile(): FileUi? = mutex.withLock { if (iterator.hasNext()) iterator.next() else null }
 
-        List(PARALLEL_DOWNLOADS_COUNT) {
+        repeat(PARALLEL_DOWNLOADS_COUNT) {
             launch {
                 while (isActive) {
                     val fileUi = nextFile() ?: break
 
                     val downloadUrl = sharedApiUrlCreator.downloadFileUrl(transferUi, fileUi.uid)
-                    if (downloadUrl == null) {
-                        SentryLog.wtf(TAG, "Finish with failure because downloadUrl is null")
-                        throw FailureException()
-                    }
 
                     var previousFileDownloadedBytes = 0L
                     downloadToPublicDownload(downloadUrl, transferUi, fileUi) { bytesSentTotal, _ ->
@@ -116,7 +110,7 @@ class AppDownloadManager @Inject constructor(
                     }
                 }
             }
-        }.joinAll()
+        }
     }
 
     private suspend fun downloadToPublicDownload(
@@ -218,7 +212,7 @@ class AppDownloadManager @Inject constructor(
         }.execute { response ->
             val channel = response.bodyAsChannel()
             while (!channel.isClosedForRead) {
-                val packet = channel.readRemaining(DEFAULT_BUFFER_SIZE)
+                val packet = channel.readBuffer(DEFAULT_BUFFER_SIZE)
                 while (!packet.exhausted()) output.write(packet.readByteArray())
             }
             output.flush()
@@ -232,7 +226,6 @@ class AppDownloadManager @Inject constructor(
     ) : IOException("Failed to insert '$fileName' into MediaStore at '$path'")
 
     companion object {
-        private val TAG = AppDownloadManager::class.java.name
         private const val DEFAULT_BUFFER_SIZE: Long = 8 * 1024
         const val ROOT_FOLDER_NAME = "SwissTransfer"
 
