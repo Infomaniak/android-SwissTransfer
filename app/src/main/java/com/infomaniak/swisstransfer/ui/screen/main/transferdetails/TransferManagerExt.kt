@@ -119,10 +119,13 @@ private fun Flow<DownloadStatus?>.toPreviewUriFlow(
             extension = extension,
         )
 
-        transferManager.updateTransferFilesThumbnails(
-            transferUUID = transfer.uuid,
-            thumbnailRootPath = thumbnailsLocalStorage.getThumbnailsFolderFor(transfer.uuid).toString(),
-        )
+        val thumbnailRootPath = thumbnailsLocalStorage.getThumbnailsFolderFor(transfer.uuid)?.toString()
+        if (thumbnailRootPath != null) {
+            transferManager.updateTransferFilesThumbnails(
+                transferUUID = transfer.uuid,
+                thumbnailRootPath = thumbnailRootPath,
+            )
+        }
     }
 
     emit(uri)

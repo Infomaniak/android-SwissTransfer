@@ -206,10 +206,13 @@ class UploadSessionManager @Inject constructor(
                 shouldRetry = ::shouldRetry,
             )?.also { result ->
                 thumbnailsLocalStorage.renameOngoingThumbnailsFolderWith(result.transferId)
-                transferManager.updateTransferFilesThumbnails(
-                    transferUUID = result.transferId,
-                    thumbnailRootPath = thumbnailsLocalStorage.getThumbnailsFolderFor(result.transferId).toString(),
-                )
+                val thumbnailRootPath = thumbnailsLocalStorage.getThumbnailsFolderFor(result.transferId)?.toString()
+                if (thumbnailRootPath != null) {
+                    transferManager.updateTransferFilesThumbnails(
+                        transferUUID = result.transferId,
+                        thumbnailRootPath = thumbnailRootPath,
+                    )
+                }
             }
         }
 
